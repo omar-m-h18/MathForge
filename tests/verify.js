@@ -1,0 +1,109 @@
+'use strict';
+
+const assert = require('assert');
+const Core = require('../js/math-core.js');
+const Adaptive = require('../js/adaptive.js');
+const Tutor = require('../js/tutor.js');
+const Stages = require('../js/stages.js');
+
+// 1. Exact rational arithmetic tests
+{
+  const sum = Core.Frac.from(0.1).add(Core.Frac.from(0.2));
+  assert.strictEqual(sum.toString(), '3/10', '0.1 + 0.2 must equal 3/10 exactly');
+
+  const mixed = Core.parseFractionString('-1 3/4');
+  assert.strictEqual(mixed.toString(), '-7/4');
+
+  const decCheck = Core.checkAnswer('0.75', { answerType: 'frac', answer: new Core.Frac(3, 4) });
+  assert.strictEqual(decCheck.correct, true, '0.75 should equal 3/4');
+
+  const listCheck = Core.checkAnswer('-5, 2', { answerType: 'list', answer: [2, -5] });
+  assert.strictEqual(listCheck.correct, true, 'Order-independent list check');
+
+  const pairCheck = Core.checkAnswer('(3, -1)', { answerType: 'pair', answer: [3, -1] });
+  assert.strictEqual(pairCheck.correct, true, 'Ordered pair check');
+
+  const ineqCheck = Core.checkAnswer('x >= -4', { answerType: 'ineq', answer: 'x >= -4' });
+  assert.strictEqual(ineqCheck.correct, true, 'Inequality check');
+}
+
+// 2. Exhaustive generator fuzzing across all 24 skills & 4 tiers
+{
+  const skillIds = Object.keys(Stages.SKILL_MAP);
+  assert.strictEqual(skillIds.length, 24, 'Expected 24 skills across 6 stages');
+
+  let totalGenerated = 0;
+  for (const skillId of skillIds) {
+    for (let tier = 1; tier <= 4; tier++) {
+      for (let i = 0; i < 40; i++) {
+        const prob = Stages.generateProblem(skillId, tier);
+        totalGenerated++;
+
+        assert.ok(prob.promptHtml && !prob.promptHtml.includes('NaN') && !prob.promptHtml.includes('undefined'),
+          `Bad promptHtml in ${skillId} tier ${tier}: ${prob.promptHtml}`);
+        assert.ok(Array.isArray(prob.hints) && prob.hints.length >= 2, `Missing hints in ${skillId}`);
+        assert.ok(Array.isArray(prob.steps) && prob.steps.length >= 1, `Missing steps in ${skillId}`);
+
+        // Self-check: canonical answer must pass checkAnswer!
+        let canonicalInput;
+        if (prob.answerType === 'pair') {
+          canonicalInput = `(${prob.answer[0]}, ${prob.answer[1]})`;
+        } else if (prob.answerType === 'list') {
+          canonicalInput = prob.answer.join(', ');
+        } else {
+          canonicalInput = String(prob.answer);
+        }
+        const res = Core.checkAnswer(canonicalInput, prob);
+        assert.strictEqual(res.correct, true,
+          `Self-check failed for ${skillId} tier ${tier}: input="${canonicalInput}" expected="${prob.displayAnswer}"`);
+
+        if (prob.visual) {
+          const svg = Tutor.renderVisualSVG(prob.visual);
+          assert.ok(svg.startsWith('<svg') || svg.trim().startsWith('<svg'), `Invalid SVG in ${skillId}`);
+        }
+      }
+    }
+  }
+  console.log(`✓ Verified ${totalGenerated} procedural problems across ${skillIds.length} skills × 4 tiers.`);
+}
+
+// 3. Offline Tutor Misconception Engine tests
+{
+  const p = Stages.generateProblem('s1_pemdas', 1);
+  // Extract numbers from promptText "a + b × c"
+  const m = p.promptText.match(/^(\d+)\s*\+\s*(\d+)\s*×\s*(\d+)$/);
+  assert.ok(m, 'PEMDAS tier 1 format');
+  const wrongLtr = (Number(m[1]) + Number(m[2])) * Number(m[3]);
+  const chk = Core.checkAnswer(String(wrongLtr), p);
+  assert.strictEqual(chk.correct, false);
+  const diag = Tutor.diagnoseError(String(wrongLtr), chk, p);
+  assert.strictEqual(diag.tag, 'Misconception Spotted');
+  assert.ok(diag.message.toLowerCase().includes('left-to-right'));
+
+  // Sign flip diagnostic
+  const signProb = { answerType: 'number', answer: 7 };
+  const signChk = Core.checkAnswer('-7', signProb);
+  const signDiag = Tutor.diagnoseError('-7', signChk, signProb);
+  assert.strictEqual(signDiag.tag, 'Sign Flip');
+
+  // Reciprocal diagnostic
+  const recProb = { answerType: 'frac', answer: new Core.Frac(3, 5) };
+  const recChk = Core.checkAnswer('5/3', recProb);
+  const recDiag = Tutor.diagnoseError('5/3', recChk, recProb);
+  assert.strictEqual(recDiag.tag, 'Reciprocal');
+  console.log('✓ Offline Tutor misconception diagnostics verified.');
+}
+
+// 4. Adaptive SmartScore Engine tests
+{
+  let st = Adaptive.defaultSkillState();
+  for (let i = 0; i < 20; i++) {
+    st = Adaptive.applyAttempt(st, true, false).nextState;
+  }
+  assert.strictEqual(st.smartScore, 100, '20-streak should reach mastery 100');
+  assert.strictEqual(st.mastered, true);
+
+  const drop = Adaptive.applyAttempt(st, false, false);
+  assert.ok(drop.nextState.smartScore < 100 && drop.delta < 0, 'Wrong answer deducts points');
+  console.log('✓ Adaptive SmartScore engine verified.');
+}

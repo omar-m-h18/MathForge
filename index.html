@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MathForge — Adaptive Maths Practice & Offline Tutor</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="js/math-core.js"></script>
+  <script defer src="js/adaptive.js"></script>
+  <script defer src="js/tutor.js"></script>
+  <script defer src="js/stages.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="brand-btn" class="brand" type="button" title="Back to all stages">
+        <span class="brand-mark">∑</span>
+        <span class="brand-text">Math<strong>Forge</strong></span>
+      </button>
+
+      <div class="topbar-stats">
+        <div class="stat-pill" title="Total Experience Points">
+          <span class="stat-label">XP</span>
+          <span id="total-xp" class="stat-val">0</span>
+        </div>
+        <div class="stat-pill" title="Skills Mastered (SmartScore 100)">
+          <span class="stat-label">Mastered</span>
+          <span id="mastered-count" class="stat-val">0/24</span>
+        </div>
+        <button id="rusty-mix-btn" class="btn btn-accent btn-sm" type="button" title="Practice a mix of unmastered skills">
+          ⚡ Rusty Mix
+        </button>
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle Light/Dark theme" aria-label="Toggle theme">
+          🌙
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- DASHBOARD VIEW -->
+    <section id="dashboard-view" class="view">
+      <div class="hero">
+        <div>
+          <h1>Solve Maths for Fun — Zero AI, Pure Logic</h1>
+          <p class="hero-sub">
+            6 progressive stages to shake off the rust. Every problem is procedurally generated with exact rational arithmetic and an offline mathematical tutor that spots misconceptions.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button id="continue-btn" class="btn btn-primary" type="button">Continue Where You Left Off</button>
+          <button id="reset-progress-btn" class="btn btn-ghost btn-sm" type="button">Reset Progress</button>
+        </div>
+      </div>
+
+      <div id="stage-filter-bar" class="stage-filter-bar" role="tablist" aria-label="Filter stages"></div>
+      <div id="stages-grid" class="stages-grid"></div>
+    </section>
+
+    <!-- PRACTICE VIEW -->
+    <section id="practice-view" class="view hidden">
+      <div class="practice-header">
+        <button id="back-to-dash" class="btn btn-ghost btn-sm" type="button">← All Stages</button>
+        <div class="practice-crumb">
+          <span id="practice-stage-badge" class="stage-badge">Stage 1</span>
+          <h2 id="practice-skill-title">Skill Title</h2>
+          <span id="practice-tier-badge" class="tier-badge">Tier 1</span>
+        </div>
+      </div>
+
+      <div class="practice-layout">
+        <!-- MAIN PROBLEM & TUTOR COLUMN -->
+        <div class="practice-main">
+          <div id="problem-card" class="card problem-card">
+            <div class="problem-meta">
+              <span id="problem-concept-pill" class="concept-pill">Concept</span>
+              <span id="challenge-banner" class="challenge-banner hidden">🔥 Challenge Zone (90–99)</span>
+            </div>
+
+            <div id="problem-prompt" class="problem-prompt">Loading...</div>
+
+            <form id="answer-form" class="answer-form" autocomplete="off">
+              <input
+                id="answer-input"
+                class="answer-input"
+                type="text"
+                placeholder="Type your answer..."
+                aria-label="Your answer"
+                autofocus
+              />
+              <button id="submit-btn" class="btn btn-primary" type="submit">Submit</button>
+              <button id="hint-btn" class="btn btn-secondary" type="button" title="Shortcut: H">
+                💡 Hint (<span id="hints-left">3</span>)
+              </button>
+            </form>
+
+            <!-- PROGRESSIVE HINTS -->
+            <div id="hints-box" class="hints-box hidden"></div>
+
+            <!-- FEEDBACK & OFFLINE TUTOR -->
+            <div id="feedback-box" class="feedback-box hidden"></div>
+          </div>
+
+          <!-- COLLAPSIBLE SCRATCHPAD -->
+          <details class="card scratchpad-card">
+            <summary class="scratchpad-summary">📝 Mental Scratchpad (jot intermediate steps here)</summary>
+            <textarea
+              id="scratchpad-area"
+              class="scratchpad-area"
+              rows="4"
+              placeholder="Example: 14 × 6 = (10 × 6) + (4 × 6) = 60 + 24 = 84..."
+            ></textarea>
+          </details>
+        </div>
+
+        <!-- TELEMETRY SIDEBAR (IXL-STYLE) -->
+        <aside class="practice-sidebar">
+          <div class="card telemetry-card">
+            <div class="smartscore-header">
+              <span class="telemetry-label">SmartScore</span>
+              <span id="medal-badge" class="medal-badge">○ Unstarted</span>
+            </div>
+            <div class="smartscore-display">
+              <span id="smartscore-val" class="smartscore-num">0</span>
+              <span class="smartscore-max">/ 100</span>
+            </div>
+            <div class="progress-track">
+              <div id="smartscore-bar" class="progress-fill" style="width: 0%"></div>
+              <div class="challenge-marker" title="Challenge Zone starts at 90"></div>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="telemetry-item">
+                <span class="telemetry-label">Answered</span>
+                <span id="stat-answered" class="telemetry-val">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="telemetry-label">Accuracy</span>
+                <span id="stat-accuracy" class="telemetry-val">—</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="telemetry-label">Streak</span>
+                <span id="stat-streak" class="telemetry-val">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="telemetry-label">Best</span>
+                <span id="stat-best" class="telemetry-val">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card shortcuts-card">
+            <div class="telemetry-label">Keyboard Flow</div>
+            <ul class="shortcuts-list">
+              <li><kbd>Enter</kbd> Submit answer / Next problem</li>
+              <li><kbd>H</kbd> Reveal next offline tutor hint</li>
+              <li><kbd>Esc</kbd> Back to stage map</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
