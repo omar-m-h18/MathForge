@@ -1,5 +1,19 @@
+# OS files
 .DS_Store
 Thumbs.db
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & Environment
 *.log
-node_modules/
 .env
+.env.*
+
+# Dependencies & Build/Coverage
+node_modules/
+coverage/
