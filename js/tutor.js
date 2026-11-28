@@ -217,12 +217,56 @@
         </svg>`;
     }
 
+    if (visual.type === 'factorTree') {
+      const { n, factors } = visual;
+      const leaves = [];
+      (factors || []).forEach((f) => {
+        for (let i = 0; i < f.exp; i++) leaves.push(f.prime);
+      });
+      const W = Math.max(260, leaves.length * 56 + 40);
+      const cx = W / 2;
+      let branches = '';
+      leaves.forEach((p, idx) => {
+        const lx = ((idx + 1) / (leaves.length + 1)) * (W - 40) + 20;
+        branches += `<line x1="${cx}" y1="34" x2="${lx}" y2="86" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.8"/>`;
+        branches += `<circle cx="${lx}" cy="96" r="16" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>`;
+        branches += `<text x="${lx}" y="101" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">${p}</text>`;
+      });
+      return `
+        <svg viewBox="0 0 ${W} 126" class="tutor-svg" aria-label="Prime factor diagram">
+          ${branches}
+          <rect x="${cx - 28}" y="10" width="56" height="28" rx="8" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.6"/>
+          <text x="${cx}" y="29" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${n}</text>
+        </svg>`;
+    }
+
     return '';
+  }
+
+  /**
+   * Context-aware quick symbol chips for the answer input bar.
+   */
+  function getKeypadSymbols(answerType) {
+    switch (answerType) {
+      case 'frac':
+        return ['-', '/', ' '];
+      case 'pair':
+        return ['-', '(', ', ', ')'];
+      case 'list':
+        return ['-', ', '];
+      case 'ineq':
+        return ['x ', '<', '>', '<=', '>=', '-'];
+      case 'expr':
+        return ['x', ' + ', ' - ', '-'];
+      default:
+        return ['-'];
+    }
   }
 
   const Tutor = {
     diagnoseError,
     renderVisualSVG,
+    getKeypadSymbols,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

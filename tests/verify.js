@@ -105,5 +105,18 @@ const Stages = require('../js/stages.js');
 
   const drop = Adaptive.applyAttempt(st, false, false);
   assert.ok(drop.nextState.smartScore < 100 && drop.delta < 0, 'Wrong answer deducts points');
-  console.log('✓ Adaptive SmartScore engine verified.');
+
+  // Weakest skills, history & backup validation
+  const prog = { skills: { s1_pemdas: { smartScore: 20, attempted: 5, correct: 2 } }, xp: 50, history: [], blitzBest: 7 };
+  Adaptive.recordHistory(prog, { skillId: 's1_pemdas', correct: false, tag: 'Misconception Spotted' });
+  assert.strictEqual(prog.history.length, 1);
+  const weak = Adaptive.getWeakestSkills(prog, Stages.SKILL_MAP, 3);
+  assert.strictEqual(weak.length, 1);
+  assert.strictEqual(weak[0].skillId, 's1_pemdas');
+  assert.strictEqual(weak[0].accuracy, 40);
+
+  const imported = Adaptive.validateImportedProgress(JSON.stringify(prog));
+  assert.strictEqual(imported.blitzBest, 7);
+  assert.ok(Tutor.getKeypadSymbols('ineq').includes('<='));
+  console.log('✓ Adaptive SmartScore, Weak-Spot Tracker, Backup & Keypad verified.');
 }

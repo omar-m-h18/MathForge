@@ -1,5 +1,7 @@
 /**
  * MathForge UI Controller
+ * Supports SmartScore Mode, Chill Mode (manual Tier 1-4), 60s Blitz,
+ * 6-Question Diagnostic Quiz, Weak-Spot Tracker, Quick Math Keypad, and JSON Backup.
  */
 (function () {
   'use strict';
@@ -11,28 +13,56 @@
     stageFilter: 'all',
     activeSkillId: null,
     rustyMixMode: false,
+    practiceMode: 'smart', // 'smart' | 'chill' | 'blitz'
+    chillTier: 1,
     currentProblem: null,
     revealedHints: 0,
     awaitingNext: false,
+    blitz: { timerId: null, timeLeft: 60, score: 0, active: false },
+    diag: { index: 0, problems: [], results: [] },
   };
 
-  // DOM Cache
   const els = {
     dashboardView: document.getElementById('dashboard-view'),
+    diagnosticView: document.getElementById('diagnostic-view'),
     practiceView: document.getElementById('practice-view'),
     totalXp: document.getElementById('total-xp'),
     masteredCount: document.getElementById('mastered-count'),
+    weakSpotsCard: document.getElementById('weak-spots-card'),
+    weakSpotsList: document.getElementById('weak-spots-list'),
     stageFilterBar: document.getElementById('stage-filter-bar'),
     stagesGrid: document.getElementById('stages-grid'),
     brandBtn: document.getElementById('brand-btn'),
+    diagOpenBtn: document.getElementById('diag-open-btn'),
     rustyMixBtn: document.getElementById('rusty-mix-btn'),
+    blitzOpenBtn: document.getElementById('blitz-open-btn'),
     continueBtn: document.getElementById('continue-btn'),
+    exportBtn: document.getElementById('export-btn'),
+    importInput: document.getElementById('import-input'),
     resetProgressBtn: document.getElementById('reset-progress-btn'),
     themeToggle: document.getElementById('theme-toggle'),
+    // Diagnostic
+    diagBackBtn: document.getElementById('diag-back-btn'),
+    diagStepLabel: document.getElementById('diag-step-label'),
+    diagStageLabel: document.getElementById('diag-stage-label'),
+    diagProgressBar: document.getElementById('diag-progress-bar'),
+    diagQuestionArea: document.getElementById('diag-question-area'),
+    diagResultsArea: document.getElementById('diag-results-area'),
+    diagPrompt: document.getElementById('diag-prompt'),
+    diagForm: document.getElementById('diag-form'),
+    diagInput: document.getElementById('diag-input'),
+    diagSkipBtn: document.getElementById('diag-skip-btn'),
+    // Practice
     backToDash: document.getElementById('back-to-dash'),
     practiceStageBadge: document.getElementById('practice-stage-badge'),
     practiceSkillTitle: document.getElementById('practice-skill-title'),
     practiceTierBadge: document.getElementById('practice-tier-badge'),
+    chillBar: document.getElementById('chill-bar'),
+    blitzBar: document.getElementById('blitz-bar'),
+    blitzTimer: document.getElementById('blitz-timer'),
+    blitzScore: document.getElementById('blitz-score'),
+    blitzBest: document.getElementById('blitz-best'),
+    blitzRestartBtn: document.getElementById('blitz-restart-btn'),
     problemConceptPill: document.getElementById('problem-concept-pill'),
     challengeBanner: document.getElementById('challenge-banner'),
     problemPrompt: document.getElementById('problem-prompt'),
@@ -41,6 +71,7 @@
     submitBtn: document.getElementById('submit-btn'),
     hintBtn: document.getElementById('hint-btn'),
     hintsLeft: document.getElementById('hints-left'),
+    keypadStrip: document.getElementById('keypad-strip'),
     hintsBox: document.getElementById('hints-box'),
     feedbackBox: document.getElementById('feedback-box'),
     smartscoreVal: document.getElementById('smartscore-val'),
@@ -68,10 +99,47 @@
     els.masteredCount.textContent = `${mastered}/${totalSkills}`;
   }
 
+  function stopBlitzTimer() {
+    if (state.blitz.timerId) {
+      clearInterval(state.blitz.timerId);
+      state.blitz.timerId = null;
+    }
+    state.blitz.active = false;
+  }
+
+  function showView(viewEl) {
+    stopBlitzTimer();
+    els.dashboardView.classList.add('hidden');
+    els.diagnosticView.classList.add('hidden');
+    els.practiceView.classList.add('hidden');
+    viewEl.classList.remove('hidden');
+  }
+
+  function renderWeakSpots() {
+    const weak = Adaptive.getWeakestSkills(state.progress, Stages.SKILL_MAP, 3);
+    if (weak.length === 0) {
+      els.weakSpotsCard.classList.add('hidden');
+      return;
+    }
+    els.weakSpotsCard.classList.remove('hidden');
+    els.weakSpotsList.innerHTML = weak
+      .map(
+        (w) => `
+        <div class="weak-spot-item">
+          <div>
+            <div class="weak-spot-title">${w.skill.code} ${w.skill.name}</div>
+            <div class="weak-spot-meta">${w.accuracy}% accuracy · SmartScore ${w.smartScore}/100</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" data-weak-skill="${w.skillId}" type="button">Practice →</button>
+        </div>`
+      )
+      .join('');
+  }
+
   function renderDashboard() {
     updateHeaderStats();
+    renderWeakSpots();
 
-    // Filter pills
     const filters = [{ id: 'all', label: 'All Stages' }].concat(
       Stages.STAGES.map((st) => ({ id: st.id, label: `Stage ${st.number}: ${st.title}` }))
     );
@@ -102,8 +170,7 @@
                 <div class="skill-name">${skill.name}</div>
                 <div class="skill-desc">${skill.desc}</div>
                 <div class="mini-bar"><div class="mini-bar-fill" style="width:${sk.smartScore}%"></div></div>
-              </button>
-            `;
+              </button>`;
           })
           .join('');
 
@@ -119,8 +186,7 @@
               </div>
             </div>
             <div class="skills-grid">${tiles}</div>
-          </div>
-        `;
+          </div>`;
       })
       .join('');
   }
@@ -128,24 +194,79 @@
   function showDashboard() {
     state.rustyMixMode = false;
     state.activeSkillId = null;
-    els.practiceView.classList.add('hidden');
-    els.dashboardView.classList.remove('hidden');
+    showView(els.dashboardView);
     renderDashboard();
   }
 
   function pickRustySkill() {
     const allIds = Object.keys(Stages.SKILL_MAP);
     const unmastered = allIds.filter((id) => getSkillState(id).smartScore < 100);
-    const pool = unmastered.length > 0 ? unmastered : allIds;
-    return Core.pick(pool);
+    return Core.pick(unmastered.length > 0 ? unmastered : allIds);
   }
 
-  function startSkill(skillId, isRustyMix = false) {
+  function startSkill(skillId, isRustyMix = false, mode = state.practiceMode) {
     state.rustyMixMode = isRustyMix;
     state.activeSkillId = skillId;
-    els.dashboardView.classList.add('hidden');
-    els.practiceView.classList.remove('hidden');
+    showView(els.practiceView);
+    setPracticeMode(mode, false);
     loadNextProblem();
+  }
+
+  function setPracticeMode(mode, reload = true) {
+    state.practiceMode = mode;
+    document.querySelectorAll('.mode-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    els.chillBar.classList.toggle('hidden', mode !== 'chill');
+    els.blitzBar.classList.toggle('hidden', mode !== 'blitz');
+
+    stopBlitzTimer();
+    if (mode === 'blitz') {
+      startBlitzSprint();
+    } else if (reload && state.activeSkillId) {
+      loadNextProblem();
+    }
+  }
+
+  function startBlitzSprint() {
+    stopBlitzTimer();
+    state.blitz = { timerId: null, timeLeft: 60, score: 0, active: true };
+    els.blitzTimer.textContent = '60s';
+    els.blitzScore.textContent = '0';
+    els.blitzBest.textContent = String(state.progress.blitzBest || 0);
+
+    state.blitz.timerId = setInterval(() => {
+      state.blitz.timeLeft -= 1;
+      els.blitzTimer.textContent = `${Math.max(0, state.blitz.timeLeft)}s`;
+      if (state.blitz.timeLeft <= 0) {
+        stopBlitzTimer();
+        finishBlitzSprint();
+      }
+    }, 1000);
+
+    loadNextProblem();
+  }
+
+  function finishBlitzSprint() {
+    els.answerInput.disabled = true;
+    els.hintBtn.disabled = true;
+    const isNewBest = state.blitz.score > (state.progress.blitzBest || 0);
+    if (isNewBest) {
+      state.progress.blitzBest = state.blitz.score;
+      Adaptive.saveProgress(state.progress);
+      els.blitzBest.textContent = String(state.blitz.score);
+    }
+    els.feedbackBox.className = 'feedback-box correct';
+    els.feedbackBox.innerHTML = `
+      <div class="feedback-head">
+        <span class="feedback-title">⏱️ Time's Up! Final Blitz Score: ${state.blitz.score}</span>
+        <span>${isNewBest ? '🏆 New Personal Best!' : `Best: ${state.progress.blitzBest || 0}`}</span>
+      </div>
+      <button id="blitz-again-inline" class="btn btn-primary btn-sm" type="button">Play 60s Blitz Again</button>
+    `;
+    els.feedbackBox.classList.remove('hidden');
+    const btn = document.getElementById('blitz-again-inline');
+    if (btn) btn.addEventListener('click', startBlitzSprint);
   }
 
   function updateTelemetry() {
@@ -158,18 +279,43 @@
     els.statAccuracy.textContent = sk.attempted > 0 ? `${Math.round((sk.correct / sk.attempted) * 100)}%` : '—';
     els.statStreak.textContent = sk.streak;
     els.statBest.textContent = sk.bestScore;
-    els.challengeBanner.classList.toggle('hidden', !(sk.smartScore >= 90 && sk.smartScore < 100));
+    els.challengeBanner.classList.toggle(
+      'hidden',
+      !(state.practiceMode === 'smart' && sk.smartScore >= 90 && sk.smartScore < 100)
+    );
+  }
+
+  function renderKeypad(answerType) {
+    const symbols = Tutor.getKeypadSymbols(answerType);
+    els.keypadStrip.innerHTML =
+      '<span class="keypad-label">Quick symbols:</span>' +
+      symbols
+        .map((sym) => {
+          const label = sym === ' ' ? 'Space' : sym.trim() || sym;
+          return `<button class="keypad-chip" data-insert="${sym}" type="button">${label}</button>`;
+        })
+        .join('');
   }
 
   function loadNextProblem() {
+    if (state.practiceMode === 'blitz' && !state.blitz.active && state.blitz.timeLeft <= 0) return;
+
     if (state.rustyMixMode) {
       state.activeSkillId = pickRustySkill();
+    } else if (state.practiceMode === 'blitz' && !state.activeSkillId) {
+      state.activeSkillId = Core.pick(Stages.STAGES[0].skills).id;
     }
+
     const skill = Stages.SKILL_MAP[state.activeSkillId];
     const sk = getSkillState(state.activeSkillId);
-    const tier = Adaptive.getTierForScore(sk.smartScore);
-    const prob = Stages.generateProblem(state.activeSkillId, tier);
+    const tier =
+      state.practiceMode === 'chill'
+        ? state.chillTier
+        : state.practiceMode === 'blitz'
+        ? 1
+        : Adaptive.getTierForScore(sk.smartScore);
 
+    const prob = Stages.generateProblem(state.activeSkillId, tier);
     state.currentProblem = prob;
     state.revealedHints = 0;
     state.awaitingNext = false;
@@ -186,28 +332,27 @@
     els.answerInput.placeholder = prob.placeholder || 'Enter answer...';
     els.answerInput.disabled = false;
     els.submitBtn.textContent = 'Submit';
-    els.hintBtn.disabled = false;
+    els.hintBtn.disabled = state.practiceMode === 'blitz';
     els.hintsLeft.textContent = String(prob.hints.length);
     els.hintsBox.innerHTML = '';
     els.hintsBox.classList.add('hidden');
     els.feedbackBox.innerHTML = '';
     els.feedbackBox.className = 'feedback-box hidden';
 
+    renderKeypad(prob.answerType);
     updateTelemetry();
     els.answerInput.focus();
   }
 
   function revealNextHint() {
     const prob = state.currentProblem;
-    if (!prob || state.awaitingNext) return;
+    if (!prob || state.awaitingNext || state.practiceMode === 'blitz') return;
     if (state.revealedHints >= prob.hints.length) return;
 
     const hintText = prob.hints[state.revealedHints];
     state.revealedHints += 1;
     els.hintsLeft.textContent = String(prob.hints.length - state.revealedHints);
-    if (state.revealedHints >= prob.hints.length) {
-      els.hintBtn.disabled = true;
-    }
+    if (state.revealedHints >= prob.hints.length) els.hintBtn.disabled = true;
 
     const div = document.createElement('div');
     div.className = 'hint-item';
@@ -216,20 +361,39 @@
     els.hintsBox.classList.remove('hidden');
   }
 
-  function renderStepsHtml(prob) {
+  function renderStepsHtml(prob, interactive = false) {
+    const visualSvg = prob.visual ? `<div class="tutor-visual">${Tutor.renderVisualSVG(prob.visual)}</div>` : '';
     const stepsHtml = prob.steps
       .map(
         (st, idx) => `
-        <div class="tutor-step">
+        <div class="tutor-step ${interactive && idx > 0 ? 'hidden' : ''}" data-step-idx="${idx}">
           <div class="tutor-step-title">Step ${idx + 1}: ${st.title}</div>
           <div class="tutor-step-math">${st.math}</div>
           <div class="tutor-step-explain">${st.explain}</div>
         </div>`
       )
       .join('');
+    const walkBtn =
+      interactive && prob.steps.length > 1
+        ? `<button id="reveal-next-step-btn" class="btn btn-secondary btn-sm step-walk-btn" type="button">Reveal Next Step (1/${prob.steps.length})</button>`
+        : '';
+    return `${visualSvg}${walkBtn}<div class="tutor-steps">${stepsHtml}</div>`;
+  }
 
-    const visualSvg = prob.visual ? `<div class="tutor-visual">${Tutor.renderVisualSVG(prob.visual)}</div>` : '';
-    return `${visualSvg}<div class="tutor-steps">${stepsHtml}</div>`;
+  function wireStepWalker(totalSteps) {
+    let shown = 1;
+    const btn = document.getElementById('reveal-next-step-btn');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const nextEl = els.feedbackBox.querySelector(`[data-step-idx="${shown}"]`);
+      if (nextEl) nextEl.classList.remove('hidden');
+      shown += 1;
+      if (shown >= totalSteps) {
+        btn.remove();
+      } else {
+        btn.textContent = `Reveal Next Step (${shown}/${totalSteps})`;
+      }
+    });
   }
 
   function handleSubmit(e) {
@@ -246,20 +410,58 @@
     if (!check.valid) {
       const diag = Tutor.diagnoseError(raw, check, prob);
       els.feedbackBox.className = 'feedback-box wrong';
-      els.feedbackBox.innerHTML = `
-        <div class="diag-box"><span class="diag-tag">${diag.tag}</span>${diag.message}</div>
-      `;
+      els.feedbackBox.innerHTML = `<div class="diag-box"><span class="diag-tag">${diag.tag}</span>${diag.message}</div>`;
       els.feedbackBox.classList.remove('hidden');
       els.answerInput.focus();
       return;
     }
 
-    const usedHint = state.revealedHints > 0;
-    const prevSk = getSkillState(state.activeSkillId);
-    const outcome = Adaptive.applyAttempt(prevSk, check.correct, usedHint);
+    // Blitz mode fast flow
+    if (state.practiceMode === 'blitz') {
+      if (check.correct) {
+        state.blitz.score += 1;
+        state.progress.xp += 10;
+        els.blitzScore.textContent = String(state.blitz.score);
+        Adaptive.recordHistory(state.progress, { skillId: state.activeSkillId, correct: true });
+        Adaptive.saveProgress(state.progress);
+        updateHeaderStats();
+        loadNextProblem();
+      } else {
+        const diag = Tutor.diagnoseError(raw, check, prob);
+        els.feedbackBox.className = 'feedback-box wrong';
+        els.feedbackBox.innerHTML = `<div class="diag-box"><span class="diag-tag">${diag.tag}</span>Answer was <code>${prob.displayAnswer}</code>. ${diag.message}</div>`;
+        els.feedbackBox.classList.remove('hidden');
+        setTimeout(() => {
+          if (state.practiceMode === 'blitz' && state.blitz.active) loadNextProblem();
+        }, 1200);
+      }
+      return;
+    }
 
-    state.progress.skills[state.activeSkillId] = outcome.nextState;
-    state.progress.xp += outcome.xpEarned;
+    const usedHint = state.revealedHints > 0;
+    const diagIfWrong = check.correct ? null : Tutor.diagnoseError(raw, check, prob);
+    Adaptive.recordHistory(state.progress, {
+      skillId: state.activeSkillId,
+      correct: check.correct,
+      tag: diagIfWrong ? diagIfWrong.tag : null,
+    });
+
+    let deltaText = '';
+    let xpEarned = check.correct ? 10 : 3;
+    let justMastered = false;
+
+    if (state.practiceMode === 'smart') {
+      const prevSk = getSkillState(state.activeSkillId);
+      const outcome = Adaptive.applyAttempt(prevSk, check.correct, usedHint);
+      state.progress.skills[state.activeSkillId] = outcome.nextState;
+      xpEarned = outcome.xpEarned;
+      justMastered = outcome.justMastered;
+      deltaText = `SmartScore ${outcome.delta >= 0 ? '+' + outcome.delta : outcome.delta}`;
+    } else {
+      deltaText = '☕ Chill Mode (no score penalty)';
+    }
+
+    state.progress.xp += xpEarned;
     Adaptive.saveProgress(state.progress);
     updateHeaderStats();
     updateTelemetry();
@@ -270,31 +472,28 @@
     els.submitBtn.textContent = 'Next Problem →';
 
     if (check.correct) {
-      const deltaStr = outcome.delta >= 0 ? `+${outcome.delta}` : String(outcome.delta);
-      const masteryMsg = outcome.justMastered ? ' 🎉 SKILL MASTERED (100/100)!' : '';
+      const masteryMsg = justMastered ? ' 🎉 SKILL MASTERED (100/100)!' : '';
       els.feedbackBox.className = 'feedback-box correct';
       els.feedbackBox.innerHTML = `
         <div class="feedback-head">
           <span class="feedback-title">✓ Correct!${masteryMsg}</span>
-          <span>SmartScore ${deltaStr} · +${outcome.xpEarned} XP</span>
+          <span>${deltaText} · +${xpEarned} XP</span>
         </div>
         <details>
           <summary style="cursor:pointer;font-size:0.88rem;font-weight:600;">View Offline Tutor Derivation</summary>
-          ${renderStepsHtml(prob)}
-        </details>
-      `;
+          ${renderStepsHtml(prob, false)}
+        </details>`;
     } else {
-      const diag = Tutor.diagnoseError(raw, check, prob);
       els.feedbackBox.className = 'feedback-box wrong';
       els.feedbackBox.innerHTML = `
         <div class="feedback-head">
           <span class="feedback-title">✗ Not quite — Correct answer: <code>${prob.displayAnswer}</code></span>
-          <span>SmartScore ${outcome.delta}</span>
+          <span>${deltaText}</span>
         </div>
-        <div class="diag-box"><span class="diag-tag">${diag.tag}</span>${diag.message}</div>
-        ${renderStepsHtml(prob)}
-        <button id="next-after-wrong" class="btn btn-primary btn-sm" type="button">Got it, Next Problem →</button>
-      `;
+        <div class="diag-box"><span class="diag-tag">${diagIfWrong.tag}</span>${diagIfWrong.message}</div>
+        ${renderStepsHtml(prob, true)}
+        <button id="next-after-wrong" class="btn btn-primary btn-sm" type="button">Got it, Next Problem →</button>`;
+      wireStepWalker(prob.steps.length);
       const nextBtn = document.getElementById('next-after-wrong');
       if (nextBtn) nextBtn.addEventListener('click', loadNextProblem);
     }
@@ -302,7 +501,87 @@
     els.feedbackBox.classList.remove('hidden');
   }
 
-  // Event Listeners
+  // =========================================================================
+  // DIAGNOSTIC QUIZ ("FIND MY RUST")
+  // =========================================================================
+
+  function startDiagnostic() {
+    showView(els.diagnosticView);
+    const problems = Stages.STAGES.map((st) => {
+      const skill = st.skills[0];
+      return { stage: st, skill, prob: Stages.generateProblem(skill.id, 2) };
+    });
+    state.diag = { index: 0, problems, results: [] };
+    els.diagQuestionArea.classList.remove('hidden');
+    els.diagResultsArea.classList.add('hidden');
+    renderDiagnosticStep();
+  }
+
+  function renderDiagnosticStep() {
+    const { index, problems } = state.diag;
+    const item = problems[index];
+    els.diagStepLabel.textContent = `Question ${index + 1} of ${problems.length}`;
+    els.diagStageLabel.textContent = `Stage ${item.stage.number}: ${item.stage.title}`;
+    els.diagProgressBar.style.width = `${Math.round(((index + 1) / problems.length) * 100)}%`;
+    els.diagPrompt.innerHTML = item.prob.promptHtml;
+    els.diagInput.value = '';
+    els.diagInput.placeholder = item.prob.placeholder || 'Type your answer...';
+    els.diagInput.focus();
+  }
+
+  function advanceDiagnostic(skipped = false) {
+    const { index, problems, results } = state.diag;
+    const item = problems[index];
+    const raw = els.diagInput.value;
+    const correct = skipped ? false : Core.checkAnswer(raw, item.prob).correct;
+    results.push({ stage: item.stage, skill: item.skill, correct, skipped });
+
+    if (index + 1 < problems.length) {
+      state.diag.index += 1;
+      renderDiagnosticStep();
+    } else {
+      showDiagnosticResults();
+    }
+  }
+
+  function showDiagnosticResults() {
+    els.diagQuestionArea.classList.add('hidden');
+    els.diagResultsArea.classList.remove('hidden');
+    const firstMiss = state.diag.results.find((r) => !r.correct);
+    const recStage = firstMiss ? firstMiss.stage : Stages.STAGES[Stages.STAGES.length - 1];
+    const score = state.diag.results.filter((r) => r.correct).length;
+
+    const cards = state.diag.results
+      .map(
+        (r) => `
+        <div class="diag-res-item ${r.correct ? 'pass' : 'miss'}">
+          <div style="font-weight:700;font-size:0.88rem;">Stage ${r.stage.number}: ${r.stage.title}</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);">${r.correct ? '✓ Sharp' : r.skipped ? '⏭ Skipped (Rusty)' : '✗ Rusty'}</div>
+        </div>`
+      )
+      .join('');
+
+    els.diagResultsArea.innerHTML = `
+      <h3>Diagnostic Complete: ${score} / 6 Sharp</h3>
+      <p style="color:var(--text-muted);font-size:0.94rem;">
+        Recommended starting point: <strong>Stage ${recStage.number} — ${recStage.title}</strong> (${recStage.skills[0].name}).
+      </p>
+      <div class="diag-results-grid">${cards}</div>
+      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+        <button id="diag-start-rec" class="btn btn-primary" type="button">Start Stage ${recStage.number} →</button>
+        <button id="diag-done-dash" class="btn btn-secondary" type="button">Back to All Stages</button>
+      </div>`;
+
+    document.getElementById('diag-start-rec').addEventListener('click', () => {
+      startSkill(recStage.skills[0].id, false, 'smart');
+    });
+    document.getElementById('diag-done-dash').addEventListener('click', showDashboard);
+  }
+
+  // =========================================================================
+  // EVENT LISTENERS
+  // =========================================================================
+
   els.stageFilterBar.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-filter]');
     if (!btn) return;
@@ -313,23 +592,61 @@
   els.stagesGrid.addEventListener('click', (e) => {
     const tile = e.target.closest('[data-skill]');
     if (!tile) return;
-    startSkill(tile.dataset.skill, false);
+    startSkill(tile.dataset.skill, false, 'smart');
+  });
+
+  els.weakSpotsList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-weak-skill]');
+    if (!btn) return;
+    startSkill(btn.dataset.weakSkill, false, 'smart');
   });
 
   els.brandBtn.addEventListener('click', showDashboard);
   els.backToDash.addEventListener('click', showDashboard);
-  els.rustyMixBtn.addEventListener('click', () => startSkill(pickRustySkill(), true));
+  els.diagBackBtn.addEventListener('click', showDashboard);
+  els.diagOpenBtn.addEventListener('click', startDiagnostic);
+  els.rustyMixBtn.addEventListener('click', () => startSkill(pickRustySkill(), true, 'smart'));
+  els.blitzOpenBtn.addEventListener('click', () => startSkill(Stages.STAGES[0].skills[0].id, true, 'blitz'));
+  els.blitzRestartBtn.addEventListener('click', startBlitzSprint);
+
   els.continueBtn.addEventListener('click', () => {
     const entries = Object.entries(state.progress.skills).sort(
       (a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0)
     );
-    const target = entries.length > 0 ? entries[0][0] : 's1_place_neg';
-    startSkill(target, false);
+    startSkill(entries.length > 0 ? entries[0][0] : 's1_place_neg', false, 'smart');
+  });
+
+  els.exportBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state.progress, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mathforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  els.importInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        state.progress = Adaptive.validateImportedProgress(reader.result);
+        Adaptive.saveProgress(state.progress);
+        applyTheme(state.progress.theme);
+        renderDashboard();
+      } catch (err) {
+        window.alert(err.message || 'Could not import backup file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   });
 
   els.resetProgressBtn.addEventListener('click', () => {
-    if (!window.confirm('Reset all SmartScores and XP?')) return;
-    state.progress = { skills: {}, xp: 0, theme: state.progress.theme, history: [] };
+    if (!window.confirm('Reset all SmartScores, XP, and history?')) return;
+    state.progress = { skills: {}, xp: 0, theme: state.progress.theme, history: [], blitzBest: 0 };
     Adaptive.saveProgress(state.progress);
     renderDashboard();
   });
@@ -340,13 +657,41 @@
     applyTheme(state.progress.theme);
   });
 
+  document.querySelectorAll('.mode-pill').forEach((btn) => {
+    btn.addEventListener('click', () => setPracticeMode(btn.dataset.mode, true));
+  });
+
+  document.querySelectorAll('.tier-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.chillTier = Number(btn.dataset.tier);
+      document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      loadNextProblem();
+    });
+  });
+
+  els.keypadStrip.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-insert]');
+    if (!chip || els.answerInput.disabled) return;
+    const sym = chip.dataset.insert;
+    const start = els.answerInput.selectionStart || els.answerInput.value.length;
+    const end = els.answerInput.selectionEnd || els.answerInput.value.length;
+    const v = els.answerInput.value;
+    els.answerInput.value = v.slice(0, start) + sym + v.slice(end);
+    els.answerInput.focus();
+    els.answerInput.setSelectionRange(start + sym.length, start + sym.length);
+  });
+
   els.answerForm.addEventListener('submit', handleSubmit);
   els.hintBtn.addEventListener('click', revealNextHint);
+  els.diagForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    advanceDiagnostic(false);
+  });
+  els.diagSkipBtn.addEventListener('click', () => advanceDiagnostic(true));
 
   document.addEventListener('keydown', (e) => {
     if (els.practiceView.classList.contains('hidden')) return;
-    const inTextarea = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
-    if (inTextarea) return;
+    if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
 
     if (e.key === 'Escape') {
       showDashboard();

@@ -22,19 +22,20 @@
 
   function loadProgress(storage) {
     const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-    if (!store) return { skills: {}, xp: 0, theme: 'light', history: [] };
+    if (!store) return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
     try {
       const raw = store.getItem(STORAGE_KEY);
-      if (!raw) return { skills: {}, xp: 0, theme: 'light', history: [] };
+      if (!raw) return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
       const parsed = JSON.parse(raw);
       return {
         skills: parsed.skills || {},
         xp: parsed.xp || 0,
         theme: parsed.theme || 'light',
         history: Array.isArray(parsed.history) ? parsed.history : [],
+        blitzBest: Number(parsed.blitzBest) || 0,
       };
     } catch (_) {
-      return { skills: {}, xp: 0, theme: 'light', history: [] };
+      return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
     }
   }
 
@@ -130,6 +131,50 @@
     return { id: 'none', label: 'Unstarted', icon: '○' };
   }
 
+  function recordHistory(progress, entry) {
+    const list = Array.isArray(progress.history) ? progress.history.slice(-199) : [];
+    list.push({
+      skillId: entry.skillId,
+      correct: !!entry.correct,
+      tag: entry.tag || null,
+      ts: Date.now(),
+    });
+    progress.history = list;
+  }
+
+  function getWeakestSkills(progress, skillMap, limit = 3) {
+    const candidates = [];
+    for (const [id, st] of Object.entries(progress.skills || {})) {
+      if (!skillMap[id] || !st || st.attempted === 0) continue;
+      const acc = st.correct / st.attempted;
+      if (st.smartScore < 100 || acc < 0.85) {
+        candidates.push({
+          skillId: id,
+          skill: skillMap[id],
+          accuracy: Math.round(acc * 100),
+          attempted: st.attempted,
+          smartScore: st.smartScore,
+        });
+      }
+    }
+    candidates.sort((a, b) => a.accuracy - b.accuracy || a.smartScore - b.smartScore);
+    return candidates.slice(0, limit);
+  }
+
+  function validateImportedProgress(rawJson) {
+    const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.skills !== 'object') {
+      throw new Error('Invalid MathForge backup file.');
+    }
+    return {
+      skills: parsed.skills || {},
+      xp: Number(parsed.xp) || 0,
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      history: Array.isArray(parsed.history) ? parsed.history.slice(-200) : [],
+      blitzBest: Number(parsed.blitzBest) || 0,
+    };
+  }
+
   const Adaptive = {
     defaultSkillState,
     loadProgress,
@@ -137,6 +182,9 @@
     getTierForScore,
     applyAttempt,
     getMedal,
+    recordHistory,
+    getWeakestSkills,
+    validateImportedProgress,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

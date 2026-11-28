@@ -792,3 +792,204 @@ kbd {
   border: 1px solid var(--border);
   color: var(--text);
 }
+
+.import-label {
+  cursor: pointer;
+}
+
+/* WEAK-SPOT TRACKER */
+.weak-spots-card {
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.weak-spots-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.weak-spots-sub {
+  margin: 0.15rem 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.weak-spots-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.weak-spot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.weak-spot-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.weak-spot-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* MODE BAR & CHILL / BLITZ BARS */
+.practice-header-between {
+  justify-content: space-between;
+}
+
+.practice-header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.mode-bar {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.mode-pill {
+  padding: 0.42rem 0.78rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-pill.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.submode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.1rem;
+  margin-bottom: 1rem;
+  font-size: 0.88rem;
+}
+
+.blitz-stats {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+}
+
+.tier-selector {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tier-btn {
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tier-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* QUICK MATH KEYPAD STRIP */
+.keypad-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.keypad-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 0.2rem;
+}
+
+.keypad-chip {
+  padding: 0.25rem 0.62rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keypad-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* DIAGNOSTIC RESULTS */
+.diag-progress-wrap {
+  margin-bottom: 1.1rem;
+}
+
+.diag-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.diag-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.diag-res-item {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.diag-res-item.pass {
+  border-color: rgba(5, 150, 105, 0.4);
+}
+
+.diag-res-item.miss {
+  border-color: rgba(220, 38, 38, 0.4);
+}
+
+.step-walk-btn {
+  margin-bottom: 0.5rem;
+}
+

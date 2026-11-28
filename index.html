@@ -3,11 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MathForge — Adaptive Maths Practice & Offline Tutor</title>
+  <title>MathForge — Adaptive Maths Practice &amp; Offline Tutor</title>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/math-core.js"></script>
   <script defer src="js/adaptive.js"></script>
   <script defer src="js/tutor.js"></script>
+  <script defer src="js/stages/stage1.js"></script>
+  <script defer src="js/stages/stage2.js"></script>
+  <script defer src="js/stages/stage3.js"></script>
+  <script defer src="js/stages/stage4.js"></script>
+  <script defer src="js/stages/stage5.js"></script>
+  <script defer src="js/stages/stage6.js"></script>
   <script defer src="js/stages.js"></script>
   <script defer src="js/app.js"></script>
 </head>
@@ -28,8 +34,14 @@
           <span class="stat-label">Mastered</span>
           <span id="mastered-count" class="stat-val">0/24</span>
         </div>
+        <button id="diag-open-btn" class="btn btn-secondary btn-sm" type="button" title="6-question placement check">
+          🧭 Find My Rust
+        </button>
         <button id="rusty-mix-btn" class="btn btn-accent btn-sm" type="button" title="Practice a mix of unmastered skills">
           ⚡ Rusty Mix
+        </button>
+        <button id="blitz-open-btn" class="btn btn-secondary btn-sm" type="button" title="60-second mental math sprint">
+          ⏱️ 60s Blitz
         </button>
         <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle Light/Dark theme" aria-label="Toggle theme">
           🌙
@@ -45,28 +57,108 @@
         <div>
           <h1>Solve Maths for Fun — Zero AI, Pure Logic</h1>
           <p class="hero-sub">
-            6 progressive stages to shake off the rust. Every problem is procedurally generated with exact rational arithmetic and an offline mathematical tutor that spots misconceptions.
+            6 progressive stages to shake off the rust. Procedurally generated problems with exact rational arithmetic, adaptive SmartScore, Chill Mode, and an offline mathematical tutor.
           </p>
         </div>
         <div class="hero-actions">
           <button id="continue-btn" class="btn btn-primary" type="button">Continue Where You Left Off</button>
-          <button id="reset-progress-btn" class="btn btn-ghost btn-sm" type="button">Reset Progress</button>
+          <button id="export-btn" class="btn btn-ghost btn-sm" type="button" title="Download progress JSON">Export Save</button>
+          <label class="btn btn-ghost btn-sm import-label" title="Restore progress JSON">
+            Import Save
+            <input id="import-input" type="file" accept="application/json,.json" hidden />
+          </label>
+          <button id="reset-progress-btn" class="btn btn-ghost btn-sm" type="button">Reset</button>
         </div>
+      </div>
+
+      <!-- WEAK-SPOT TRACKER -->
+      <div id="weak-spots-card" class="card weak-spots-card hidden">
+        <div class="weak-spots-head">
+          <div>
+            <h3>🎯 Rustiest Skills to Revisit</h3>
+            <p class="weak-spots-sub">Based on your recent accuracy and SmartScore.</p>
+          </div>
+        </div>
+        <div id="weak-spots-list" class="weak-spots-list"></div>
       </div>
 
       <div id="stage-filter-bar" class="stage-filter-bar" role="tablist" aria-label="Filter stages"></div>
       <div id="stages-grid" class="stages-grid"></div>
     </section>
 
+    <!-- DIAGNOSTIC QUIZ VIEW -->
+    <section id="diagnostic-view" class="view hidden">
+      <div class="practice-header">
+        <button id="diag-back-btn" class="btn btn-ghost btn-sm" type="button">← All Stages</button>
+        <div class="practice-crumb">
+          <span class="stage-badge">Placement Check</span>
+          <h2>🧭 Find My Rust (6 Questions)</h2>
+        </div>
+      </div>
+
+      <div id="diag-card" class="card problem-card">
+        <div id="diag-progress-wrap" class="diag-progress-wrap">
+          <div class="diag-progress-meta">
+            <span id="diag-step-label">Question 1 of 6</span>
+            <span id="diag-stage-label" class="tier-badge">Stage 1: Mental Warm-Up</span>
+          </div>
+          <div class="progress-track">
+            <div id="diag-progress-bar" class="progress-fill" style="width: 16%"></div>
+          </div>
+        </div>
+
+        <div id="diag-question-area">
+          <div id="diag-prompt" class="problem-prompt">Loading...</div>
+          <form id="diag-form" class="answer-form" autocomplete="off">
+            <input id="diag-input" class="answer-input" type="text" placeholder="Type your answer..." autofocus />
+            <button class="btn btn-primary" type="submit">Next →</button>
+            <button id="diag-skip-btn" class="btn btn-ghost" type="button">Not sure (Skip)</button>
+          </form>
+        </div>
+
+        <div id="diag-results-area" class="hidden"></div>
+      </div>
+    </section>
+
     <!-- PRACTICE VIEW -->
     <section id="practice-view" class="view hidden">
-      <div class="practice-header">
-        <button id="back-to-dash" class="btn btn-ghost btn-sm" type="button">← All Stages</button>
-        <div class="practice-crumb">
-          <span id="practice-stage-badge" class="stage-badge">Stage 1</span>
-          <h2 id="practice-skill-title">Skill Title</h2>
-          <span id="practice-tier-badge" class="tier-badge">Tier 1</span>
+      <div class="practice-header practice-header-between">
+        <div class="practice-header-left">
+          <button id="back-to-dash" class="btn btn-ghost btn-sm" type="button">← All Stages</button>
+          <div class="practice-crumb">
+            <span id="practice-stage-badge" class="stage-badge">Stage 1</span>
+            <h2 id="practice-skill-title">Skill Title</h2>
+            <span id="practice-tier-badge" class="tier-badge">Tier 1</span>
+          </div>
         </div>
+
+        <!-- MODE SWITCHER -->
+        <div class="mode-bar" role="group" aria-label="Practice mode">
+          <button class="mode-pill active" data-mode="smart" type="button" title="IXL-style 0–100 SmartScore">🎯 SmartScore</button>
+          <button class="mode-pill" data-mode="chill" type="button" title="No score penalty + pick any Tier 1–4">☕ Chill Mode</button>
+          <button class="mode-pill" data-mode="blitz" type="button" title="60-second timed sprint">⏱️ 60s Blitz</button>
+        </div>
+      </div>
+
+      <!-- CHILL MODE TIER SELECTOR -->
+      <div id="chill-bar" class="card submode-bar hidden">
+        <span class="submode-info">☕ <strong>Chill Mode:</strong> No SmartScore deductions. Choose any difficulty tier:</span>
+        <div class="tier-selector" role="group" aria-label="Select difficulty tier">
+          <button class="tier-btn active" data-tier="1" type="button">Tier 1 (Warm-Up)</button>
+          <button class="tier-btn" data-tier="2" type="button">Tier 2 (Steady)</button>
+          <button class="tier-btn" data-tier="3" type="button">Tier 3 (Solid)</button>
+          <button class="tier-btn" data-tier="4" type="button">Tier 4 (Stretch)</button>
+        </div>
+      </div>
+
+      <!-- BLITZ MODE BAR -->
+      <div id="blitz-bar" class="card submode-bar blitz-bar hidden">
+        <div class="blitz-stats">
+          <span>⏱️ Time Left: <strong id="blitz-timer">60s</strong></span>
+          <span>⚡ Score: <strong id="blitz-score">0</strong></span>
+          <span>🏆 Best: <strong id="blitz-best">0</strong></span>
+        </div>
+        <button id="blitz-restart-btn" class="btn btn-accent btn-sm" type="button">Restart 60s Sprint</button>
       </div>
 
       <div class="practice-layout">
@@ -94,6 +186,9 @@
                 💡 Hint (<span id="hints-left">3</span>)
               </button>
             </form>
+
+            <!-- QUICK MATH KEYPAD STRIP -->
+            <div id="keypad-strip" class="keypad-strip" aria-label="Quick math symbols"></div>
 
             <!-- PROGRESSIVE HINTS -->
             <div id="hints-box" class="hints-box hidden"></div>
