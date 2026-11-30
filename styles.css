@@ -993,3 +993,14 @@ kbd {
   margin-bottom: 0.5rem;
 }
 
+/* First-problem progressive disclosure (R1/R3) */
+body.onboarding-minimal #diag-open-btn,
+body.onboarding-minimal #rusty-mix-btn,
+body.onboarding-minimal #blitz-open-btn,
+body.onboarding-minimal .topbar-stats .stat-pill:nth-child(2),
+body.onboarding-minimal .mode-bar,
+body.onboarding-minimal .scratchpad-card,
+body.onboarding-minimal .shortcuts-card {
+  display: none;
+}
+

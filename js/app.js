@@ -192,6 +192,8 @@
   }
 
   function showDashboard() {
+    document.body.classList.remove('onboarding-minimal');
+    localStorage.setItem('mathforge_onboarding_done', 'true');
     state.rustyMixMode = false;
     state.activeSkillId = null;
     showView(els.dashboardView);
@@ -463,6 +465,8 @@
 
     state.progress.xp += xpEarned;
     Adaptive.saveProgress(state.progress);
+    document.body.classList.remove('onboarding-minimal');
+    localStorage.setItem('mathforge_onboarding_done', 'true');
     updateHeaderStats();
     updateTelemetry();
 
@@ -706,5 +710,20 @@
 
   // Init
   applyTheme(state.progress.theme || 'light');
-  renderDashboard();
+  const isFirstTime = state.progress.xp === 0 &&
+    Object.keys(state.progress.skills).length === 0 &&
+    !localStorage.getItem('mathforge_onboarding_done');
+  if (isFirstTime) {
+    // R1/R2: Drop straight into a live Stage 1 warm-up problem instead of a 24-card dashboard
+    const firstSkillId = (Stages.STAGES[0] && Stages.STAGES[0].skills[0] && Stages.STAGES[0].skills[0].id) || Object.keys(Stages.SKILL_MAP)[0];
+    if (firstSkillId) {
+      document.body.classList.add('onboarding-minimal');
+      updateHeaderStats();
+      startSkill(firstSkillId, false, 'smart');
+    } else {
+      renderDashboard();
+    }
+  } else {
+    renderDashboard();
+  }
 })();
