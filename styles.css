@@ -741,6 +741,38 @@ p {
   padding: 1.2rem;
 }
 
+.telemetry-card .progress-track {
+  margin-bottom: 0.55rem;
+}
+
+.smartscore-help {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.medal-thresholds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  margin: 0 0 0.95rem;
+  font-size: 0.73rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.medal-thresholds-label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.medal-token {
+  white-space: nowrap;
+}
+
 .smartscore-header {
   display: flex;
   justify-content: space-between;

@@ -238,15 +238,39 @@
       .join('');
   }
 
+  function getContinueTarget() {
+    const entries = Object.entries(state.progress.skills)
+      .filter(
+        ([skillId, st]) =>
+          Stages.SKILL_MAP[skillId] && st && (st.lastPracticed || st.attempted > 0)
+      )
+      .sort((a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0));
+    if (entries.length > 0) {
+      const [skillId, sk] = entries[0];
+      return { skillId, lastPracticed: sk.lastPracticed || 0, isResume: true };
+    }
+    const firstSkillId =
+      (Stages.STAGES[0] && Stages.STAGES[0].skills[0] && Stages.STAGES[0].skills[0].id) ||
+      Object.keys(Stages.SKILL_MAP)[0] ||
+      's1_place_neg';
+    return { skillId: firstSkillId, lastPracticed: 0, isResume: false };
+  }
+
   function renderDashboard() {
     updateHeaderStats();
     renderWeakSpots();
     renderSlipUps();
 
-    const hasStarted = Object.values(state.progress.skills).some(
-      (st) => st && (st.attempted > 0 || st.smartScore > 0)
-    );
-    els.continueBtn.textContent = hasStarted ? 'Continue Where You Left Off' : 'Start Practicing';
+    const cont = getContinueTarget();
+    const contSkill = Stages.SKILL_MAP[cont.skillId];
+    if (cont.isResume && contSkill) {
+      const recency = formatRelativeTime(cont.lastPracticed);
+      els.continueBtn.textContent = `Continue ${contSkill.code} ${contSkill.name}${recency ? ` · ${recency}` : ''}`;
+    } else if (contSkill) {
+      els.continueBtn.textContent = `Start ${contSkill.code} ${contSkill.name}`;
+    } else {
+      els.continueBtn.textContent = cont.isResume ? 'Continue Where You Left Off' : 'Start Practicing';
+    }
 
     const filters = [{ id: 'all', label: 'All Stages' }].concat(
       Stages.STAGES.map((st) => ({ id: st.id, label: `Stage ${st.number}: ${st.title}` }))
@@ -273,7 +297,7 @@
               <button class="skill-tile" data-skill="${skill.id}" type="button">
                 <div class="skill-tile-top">
                   <span class="skill-code">${skill.code}</span>
-                  <span class="skill-medal ${medal.id}">${medal.icon} ${sk.smartScore}/100</span>
+                  <span class="skill-medal ${medal.id}" title="${medal.label} — reach 100 to master">${medal.icon} ${sk.smartScore}/100</span>
                 </div>
                 <div class="skill-name">${skill.name}</div>
                 <div class="skill-desc">${skill.desc}</div>
@@ -767,10 +791,8 @@
   els.blitzRestartBtn.addEventListener('click', startBlitzSprint);
 
   els.continueBtn.addEventListener('click', () => {
-    const entries = Object.entries(state.progress.skills)
-      .filter(([, st]) => st && (st.lastPracticed || st.attempted > 0))
-      .sort((a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0));
-    startSkill(entries.length > 0 ? entries[0][0] : 's1_place_neg', false, preferredMode());
+    const cont = getContinueTarget();
+    startSkill(cont.skillId, false, preferredMode());
   });
 
   els.exportBtn.addEventListener('click', () => {
