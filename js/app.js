@@ -160,6 +160,11 @@
       clearInterval(state.blitz.timerId);
       state.blitz.timerId = null;
     }
+    if (state.blitz.nextTimeoutId) {
+      clearTimeout(state.blitz.nextTimeoutId);
+      state.blitz.nextTimeoutId = null;
+    }
+    state.blitz.locked = false;
     state.blitz.active = false;
   }
 
@@ -384,7 +389,7 @@
 
   function startBlitzSprint() {
     stopBlitzTimer();
-    state.blitz = { timerId: null, timeLeft: 60, score: 0, active: true };
+    state.blitz = { timerId: null, timeLeft: 60, score: 0, active: true, locked: false, nextTimeoutId: null };
     els.blitzTimer.textContent = '60s';
     els.blitzScore.textContent = '0';
     els.blitzBest.textContent = String(state.progress.blitzBest || 0);
@@ -402,7 +407,9 @@
   }
 
   function finishBlitzSprint() {
+    state.blitz.locked = false;
     els.answerInput.disabled = true;
+    els.submitBtn.disabled = true;
     els.hintBtn.disabled = true;
     const isNewBest = state.blitz.score > (state.progress.blitzBest || 0);
     if (isNewBest) {
@@ -478,6 +485,7 @@
     state.retrying = false;
     state.firstMissDiag = null;
     state.wrongDeltaText = '';
+    state.blitz.locked = false;
 
     els.practiceStageBadge.textContent =
       state.practiceMode === 'blitz'
@@ -639,6 +647,7 @@
       loadNextProblem();
       return;
     }
+    if (state.practiceMode === 'blitz' && state.blitz.locked) return;
 
     const raw = els.answerInput.value;
     const prob = state.currentProblem;
@@ -669,11 +678,16 @@
         updateHeaderStats();
         loadNextProblem();
       } else {
+        state.blitz.locked = true;
+        els.answerInput.disabled = true;
+        els.submitBtn.disabled = true;
         const diag = Tutor.diagnoseError(raw, check, prob);
         els.feedbackBox.className = 'feedback-box wrong';
         els.feedbackBox.innerHTML = `<div class="diag-box"><span class="diag-tag">${diag.tag}</span>Answer was <code>${prob.displayAnswer}</code>. ${diag.message}</div>`;
         els.feedbackBox.classList.remove('hidden');
-        setTimeout(() => {
+        if (state.blitz.nextTimeoutId) clearTimeout(state.blitz.nextTimeoutId);
+        state.blitz.nextTimeoutId = setTimeout(() => {
+          state.blitz.nextTimeoutId = null;
           if (state.practiceMode === 'blitz' && state.blitz.active) loadNextProblem();
         }, 1200);
       }
