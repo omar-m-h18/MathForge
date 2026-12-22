@@ -137,6 +137,11 @@ const Stages = require('../js/stages.js');
     JSON.stringify({ skills: {}, xp: 0, scratchpads: { s1_pemdas: '12+8', bad: 5 } })
   );
   assert.deepStrictEqual(importedPads.scratchpads, { s1_pemdas: '12+8' });
+  assert.throws(() => Adaptive.validateImportedProgress('{bad json'), /Invalid MathForge backup file/);
+  assert.throws(() => Adaptive.validateImportedProgress('{"xp": 3}'), /Invalid MathForge backup file/);
+  assert.strictEqual(Adaptive.getMedal(0).label, 'Unstarted');
+  assert.strictEqual(Adaptive.getMedal(34).label, 'Getting Started');
+  assert.strictEqual(Adaptive.getMedal(50).label, 'Warming Up');
 
   // Recent insights aggregate accuracy, misconception tags & latest misses
   const histProg = {

@@ -177,6 +177,7 @@
     if (score >= 100) return { id: 'gold', label: 'Mastered', icon: '★' };
     if (score >= 80) return { id: 'silver', label: 'Excellence', icon: '◆' };
     if (score >= 50) return { id: 'bronze', label: 'Warming Up', icon: '●' };
+    if (score > 0) return { id: 'progress', label: 'Getting Started', icon: '◐' };
     return { id: 'none', label: 'Unstarted', icon: '○' };
   }
 
@@ -249,12 +250,24 @@
   }
 
   function validateImportedProgress(rawJson) {
-    const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.skills !== 'object') {
+    let parsed;
+    try {
+      parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+    } catch (_) {
+      throw new Error('Invalid MathForge backup file.');
+    }
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed) ||
+      !parsed.skills ||
+      typeof parsed.skills !== 'object' ||
+      Array.isArray(parsed.skills)
+    ) {
       throw new Error('Invalid MathForge backup file.');
     }
     return {
-      skills: parsed.skills || {},
+      skills: parsed.skills,
       xp: Number(parsed.xp) || 0,
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       history: Array.isArray(parsed.history) ? parsed.history.slice(-200) : [],

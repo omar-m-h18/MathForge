@@ -49,6 +49,7 @@
     themeToggle: document.getElementById('theme-toggle'),
     // Diagnostic
     diagBackBtn: document.getElementById('diag-back-btn'),
+    diagProgressWrap: document.getElementById('diag-progress-wrap'),
     diagStepLabel: document.getElementById('diag-step-label'),
     diagStageLabel: document.getElementById('diag-stage-label'),
     diagProgressBar: document.getElementById('diag-progress-bar'),
@@ -242,6 +243,11 @@
     renderWeakSpots();
     renderSlipUps();
 
+    const hasStarted = Object.values(state.progress.skills).some(
+      (st) => st && (st.attempted > 0 || st.smartScore > 0)
+    );
+    els.continueBtn.textContent = hasStarted ? 'Continue Where You Left Off' : 'Start Practicing';
+
     const filters = [{ id: 'all', label: 'All Stages' }].concat(
       Stages.STAGES.map((st) => ({ id: st.id, label: `Stage ${st.number}: ${st.title}` }))
     );
@@ -407,10 +413,12 @@
   function loadNextProblem() {
     if (state.practiceMode === 'blitz' && !state.blitz.active && state.blitz.timeLeft <= 0) return;
 
-    if (state.rustyMixMode) {
+    if (state.practiceMode === 'blitz') {
       state.activeSkillId = pickRustySkill();
-    } else if (state.practiceMode === 'blitz' && !state.activeSkillId) {
-      state.activeSkillId = Core.pick(Stages.STAGES[0].skills).id;
+    } else if (state.rustyMixMode) {
+      state.activeSkillId = pickRustySkill();
+    } else if (!state.activeSkillId) {
+      state.activeSkillId = Stages.STAGES[0].skills[0].id;
     }
 
     const skill = Stages.SKILL_MAP[state.activeSkillId];
@@ -427,9 +435,12 @@
     state.revealedHints = 0;
     state.awaitingNext = false;
 
-    els.practiceStageBadge.textContent = state.rustyMixMode
-      ? `⚡ Rusty Mix · Stage ${skill.stage.number}`
-      : `Stage ${skill.stage.number}`;
+    els.practiceStageBadge.textContent =
+      state.practiceMode === 'blitz'
+        ? `⏱️ Blitz · Stage ${skill.stage.number}`
+        : state.rustyMixMode
+        ? `⚡ Rusty Mix · Stage ${skill.stage.number}`
+        : `Stage ${skill.stage.number}`;
     els.practiceSkillTitle.textContent = `${skill.code} ${skill.name}`;
     els.practiceTierBadge.textContent = `Tier ${tier}`;
     els.problemConceptPill.textContent = prob.concept;
@@ -627,6 +638,7 @@
       return { stage: st, skill, prob: Stages.generateProblem(skill.id, 2) };
     });
     state.diag = { index: 0, problems, results: [] };
+    els.diagProgressWrap.classList.remove('hidden');
     els.diagQuestionArea.classList.remove('hidden');
     els.diagResultsArea.classList.add('hidden');
     renderDiagnosticStep();
@@ -660,11 +672,13 @@
   }
 
   function showDiagnosticResults() {
+    els.diagProgressWrap.classList.add('hidden');
     els.diagQuestionArea.classList.add('hidden');
     els.diagResultsArea.classList.remove('hidden');
     const firstMiss = state.diag.results.find((r) => !r.correct);
     const recStage = firstMiss ? firstMiss.stage : Stages.STAGES[Stages.STAGES.length - 1];
     const score = state.diag.results.filter((r) => r.correct).length;
+    const allSharp = score === state.diag.results.length;
 
     const cards = state.diag.results
       .map((r) => {
@@ -689,18 +703,25 @@
       .join('');
 
     els.diagResultsArea.innerHTML = `
-      <h3>Diagnostic Complete: ${score} / 6 Sharp</h3>
+      <h3>${allSharp ? `All ${score} Sharp — Nothing Rusty!` : `Diagnostic Complete: ${score} / 6 Sharp`}</h3>
       <p style="color:var(--text-muted);font-size:0.94rem;">
-        Recommended starting point: <strong>Stage ${recStage.number} — ${recStage.title}</strong> (${recStage.skills[0].name}).
+        ${
+          allSharp
+            ? 'You aced every placement check — pick any stage to keep going.'
+            : `Recommended starting point: <strong>Stage ${recStage.number} — ${recStage.title}</strong> (${recStage.skills[0].name}).`
+        }
       </p>
       <div class="diag-results-grid">${cards}</div>
       <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-        <button id="diag-start-rec" class="btn btn-primary" type="button">Start Stage ${recStage.number} →</button>
+        <button id="diag-start-rec" class="btn btn-primary" type="button">${
+          allSharp ? 'Pick a Stage' : `Start Stage ${recStage.number} →`
+        }</button>
         <button id="diag-done-dash" class="btn btn-secondary" type="button">Back to All Stages</button>
       </div>`;
 
     document.getElementById('diag-start-rec').addEventListener('click', () => {
-      startSkill(recStage.skills[0].id, false, preferredMode());
+      if (allSharp) showDashboard();
+      else startSkill(recStage.skills[0].id, false, preferredMode());
     });
     els.diagResultsArea.querySelectorAll('[data-diag-practice]').forEach((btn) => {
       btn.addEventListener('click', () => startSkill(btn.dataset.diagPractice, false, preferredMode()));
@@ -742,13 +763,13 @@
   els.diagBackBtn.addEventListener('click', showDashboard);
   els.diagOpenBtn.addEventListener('click', startDiagnostic);
   els.rustyMixBtn.addEventListener('click', () => startSkill(pickRustySkill(), true, preferredMode()));
-  els.blitzOpenBtn.addEventListener('click', () => startSkill(Stages.STAGES[0].skills[0].id, true, 'blitz'));
+  els.blitzOpenBtn.addEventListener('click', () => startSkill(Stages.STAGES[0].skills[0].id, false, 'blitz'));
   els.blitzRestartBtn.addEventListener('click', startBlitzSprint);
 
   els.continueBtn.addEventListener('click', () => {
-    const entries = Object.entries(state.progress.skills).sort(
-      (a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0)
-    );
+    const entries = Object.entries(state.progress.skills)
+      .filter(([, st]) => st && (st.lastPracticed || st.attempted > 0))
+      .sort((a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0));
     startSkill(entries.length > 0 ? entries[0][0] : 's1_place_neg', false, preferredMode());
   });
 
@@ -785,7 +806,7 @@
   });
 
   els.resetProgressBtn.addEventListener('click', () => {
-    if (!window.confirm('Reset all SmartScores, XP, and history?')) return;
+    if (!window.confirm('Reset all SmartScores, XP, history, scratchpads, and settings?')) return;
     const fresh = Adaptive.defaultProgress();
     fresh.theme = state.progress.theme;
     state.progress = fresh;
