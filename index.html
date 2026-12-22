@@ -65,11 +65,10 @@
         <div class="hero-actions">
           <button id="continue-btn" class="btn btn-primary" type="button">Start 1.1 Number Sense &amp; Negatives</button>
           <button id="export-btn" class="btn btn-ghost btn-sm" type="button" title="Download progress JSON">Export Save</button>
-          <label class="btn btn-ghost btn-sm import-label" title="Restore progress JSON">
-            Import Save
-            <input id="import-input" type="file" accept="application/json,.json" hidden />
-          </label>
+          <button id="import-btn" class="btn btn-ghost btn-sm" type="button" title="Restore progress JSON">Import Save</button>
+          <input id="import-input" type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" />
           <button id="reset-progress-btn" class="btn btn-ghost btn-sm" type="button">Reset</button>
+          <span id="backup-status" class="backup-status" role="status" aria-live="polite"></span>
         </div>
       </div>
 

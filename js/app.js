@@ -47,8 +47,10 @@
     blitzOpenBtn: document.getElementById('blitz-open-btn'),
     continueBtn: document.getElementById('continue-btn'),
     exportBtn: document.getElementById('export-btn'),
+    importBtn: document.getElementById('import-btn'),
     importInput: document.getElementById('import-input'),
     resetProgressBtn: document.getElementById('reset-progress-btn'),
+    backupStatus: document.getElementById('backup-status'),
     themeToggle: document.getElementById('theme-toggle'),
     // Diagnostic
     diagBackBtn: document.getElementById('diag-back-btn'),
@@ -906,14 +908,34 @@
     startSkill(cont.skillId, false, preferredMode());
   });
 
+  let backupStatusTimer = null;
+  function showBackupStatus(message, isError = false) {
+    if (!els.backupStatus) return;
+    els.backupStatus.textContent = message;
+    els.backupStatus.classList.toggle('error', isError);
+    if (backupStatusTimer) clearTimeout(backupStatusTimer);
+    backupStatusTimer = setTimeout(() => {
+      backupStatusTimer = null;
+      els.backupStatus.textContent = '';
+      els.backupStatus.classList.remove('error');
+    }, 4000);
+  }
+
   els.exportBtn.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state.progress, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `mathforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    showBackupStatus('Save downloaded.');
+  });
+
+  els.importBtn.addEventListener('click', () => {
+    els.importInput.click();
   });
 
   els.importInput.addEventListener('change', (e) => {
@@ -930,8 +952,11 @@
         Adaptive.saveProgress(state.progress);
         applyTheme(state.progress.theme);
         renderDashboard();
+        showBackupStatus('Backup restored.');
       } catch (err) {
-        window.alert(err.message || 'Could not import backup file.');
+        const message = err.message || 'Could not import backup file.';
+        showBackupStatus(message, true);
+        window.alert(message);
       }
     };
     reader.readAsText(file);
@@ -949,6 +974,7 @@
     els.scratchpadArea.value = '';
     Adaptive.saveProgress(state.progress);
     renderDashboard();
+    showBackupStatus('Progress reset.');
   });
 
   els.themeToggle.addEventListener('click', () => {
