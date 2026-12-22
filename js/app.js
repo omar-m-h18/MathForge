@@ -32,6 +32,10 @@
     masteredCount: document.getElementById('mastered-count'),
     weakSpotsCard: document.getElementById('weak-spots-card'),
     weakSpotsList: document.getElementById('weak-spots-list'),
+    slipUpsCard: document.getElementById('slip-ups-card'),
+    slipUpsSub: document.getElementById('slip-ups-sub'),
+    slipUpsTags: document.getElementById('slip-ups-tags'),
+    slipUpsList: document.getElementById('slip-ups-list'),
     stageFilterBar: document.getElementById('stage-filter-bar'),
     stagesGrid: document.getElementById('stages-grid'),
     brandBtn: document.getElementById('brand-btn'),
@@ -143,9 +147,71 @@
       .join('');
   }
 
+  function formatRelativeTime(ts) {
+    if (!ts) return '';
+    const diff = Math.max(0, Date.now() - ts);
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  function renderSlipUps() {
+    const insights = Adaptive.getRecentInsights(state.progress, Stages.SKILL_MAP, {
+      windowSize: 50,
+      missLimit: 4,
+    });
+    if (insights.total === 0) {
+      els.slipUpsCard.classList.add('hidden');
+      return;
+    }
+    els.slipUpsCard.classList.remove('hidden');
+    els.slipUpsSub.textContent = `Last ${insights.total} answers: ${insights.accuracy}% correct${
+      insights.tags.length ? ' · common slip-up patterns below' : ''
+    }.`;
+
+    if (insights.tags.length === 0) {
+      els.slipUpsTags.classList.add('hidden');
+      els.slipUpsTags.innerHTML = '';
+    } else {
+      els.slipUpsTags.classList.remove('hidden');
+      els.slipUpsTags.innerHTML = insights.tags
+        .map((t) => `<span class="slip-tag"><strong>${t.count}×</strong> ${t.tag}</span>`)
+        .join('');
+    }
+
+    if (insights.misses.length === 0) {
+      els.slipUpsList.innerHTML = `
+        <div class="weak-spot-item">
+          <div>
+            <div class="weak-spot-title">✓ No recent misses</div>
+            <div class="weak-spot-meta">All of your last ${insights.total} answers were correct.</div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    els.slipUpsList.innerHTML = insights.misses
+      .filter((m) => m.skill)
+      .map(
+        (m) => `
+        <div class="weak-spot-item">
+          <div>
+            <div class="weak-spot-title">${m.skill.code} ${m.skill.name}</div>
+            <div class="weak-spot-meta">${m.tag}${m.ts ? ` · ${formatRelativeTime(m.ts)}` : ''}</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" data-slip-skill="${m.skillId}" type="button">Practice →</button>
+        </div>`
+      )
+      .join('');
+  }
+
   function renderDashboard() {
     updateHeaderStats();
     renderWeakSpots();
+    renderSlipUps();
 
     const filters = [{ id: 'all', label: 'All Stages' }].concat(
       Stages.STAGES.map((st) => ({ id: st.id, label: `Stage ${st.number}: ${st.title}` }))
@@ -633,6 +699,12 @@
     const btn = e.target.closest('[data-weak-skill]');
     if (!btn) return;
     startSkill(btn.dataset.weakSkill, false, preferredMode());
+  });
+
+  els.slipUpsList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-slip-skill]');
+    if (!btn) return;
+    startSkill(btn.dataset.slipSkill, false, preferredMode());
   });
 
   els.brandBtn.addEventListener('click', showDashboard);

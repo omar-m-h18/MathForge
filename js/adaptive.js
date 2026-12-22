@@ -199,6 +199,44 @@
     return candidates.slice(0, limit);
   }
 
+  /**
+   * Summarize recent attempt history for the dashboard:
+   * accuracy, most common mistake tags, and the latest missed skills.
+   */
+  function getRecentInsights(progress, skillMap, options = {}) {
+    const windowSize = options.windowSize || 50;
+    const missLimit = options.missLimit || 4;
+    const hist = Array.isArray(progress.history) ? progress.history.slice(-windowSize) : [];
+    const correct = hist.filter((h) => h && h.correct).length;
+    const tagCounts = {};
+    for (const h of hist) {
+      if (!h || h.correct) continue;
+      const tag = h.tag || 'Review Steps';
+      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    }
+    const tags = Object.keys(tagCounts)
+      .map((tag) => ({ tag, count: tagCounts[tag] }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .slice(0, 3);
+
+    const misses = [];
+    for (let i = hist.length - 1; i >= 0 && misses.length < missLimit; i--) {
+      const h = hist[i];
+      if (!h || h.correct) continue;
+      const skill = skillMap ? skillMap[h.skillId] : null;
+      if (skillMap && !skill) continue;
+      misses.push({ skillId: h.skillId, skill, tag: h.tag || 'Review Steps', ts: h.ts || null });
+    }
+
+    return {
+      total: hist.length,
+      correct,
+      accuracy: hist.length ? Math.round((correct / hist.length) * 100) : 0,
+      tags,
+      misses,
+    };
+  }
+
   function validateImportedProgress(rawJson) {
     const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.skills !== 'object') {
@@ -226,6 +264,7 @@
     getMedal,
     recordHistory,
     getWeakestSkills,
+    getRecentInsights,
     validateImportedProgress,
   };
 

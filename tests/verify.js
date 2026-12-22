@@ -132,6 +132,23 @@ const Stages = require('../js/stages.js');
   );
   assert.strictEqual(importedPrefs.practiceMode, 'chill');
   assert.strictEqual(importedPrefs.chillTier, 3);
+
+  // Recent insights aggregate accuracy, misconception tags & latest misses
+  const histProg = {
+    skills: {},
+    history: [
+      { skillId: 's1_pemdas', correct: true, tag: null, ts: 1 },
+      { skillId: 's1_pemdas', correct: false, tag: 'Sign Flip', ts: 2 },
+      { skillId: 's2_fractions', correct: false, tag: 'Sign Flip', ts: 3 },
+      { skillId: 's2_fractions', correct: false, tag: 'Reciprocal', ts: 4 },
+    ],
+  };
+  const insights = Adaptive.getRecentInsights(histProg, Stages.SKILL_MAP, { missLimit: 2 });
+  assert.strictEqual(insights.total, 4);
+  assert.strictEqual(insights.accuracy, 25);
+  assert.deepStrictEqual(insights.tags[0], { tag: 'Sign Flip', count: 2 });
+  assert.strictEqual(insights.misses.length, 2);
+  assert.strictEqual(insights.misses[0].skillId, 's2_fractions');
   assert.ok(Tutor.getKeypadSymbols('ineq').includes('<='));
   console.log('✓ Adaptive SmartScore, Weak-Spot Tracker, Backup & Keypad verified.');
 }

@@ -841,6 +841,26 @@ kbd {
   color: var(--text-muted);
 }
 
+.slip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.slip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 /* MODE BAR & CHILL / BLITZ BARS */
 .practice-header-between {
   justify-content: space-between;
