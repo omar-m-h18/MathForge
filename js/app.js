@@ -694,8 +694,8 @@
         return `
         <div class="diag-res-item ${r.correct ? 'pass' : 'miss'}">
           <div class="diag-res-top">
-            <div style="font-weight:700;font-size:0.88rem;">Stage ${r.stage.number}: ${r.stage.title}</div>
-            <div style="font-size:0.82rem;color:var(--text-muted);">${status}</div>
+            <div class="diag-res-stage">Stage ${r.stage.number}: ${r.stage.title}</div>
+            <div class="diag-res-status">${status}</div>
           </div>
           ${review}
         </div>`;
@@ -704,7 +704,7 @@
 
     els.diagResultsArea.innerHTML = `
       <h3>${allSharp ? `All ${score} Sharp — Nothing Rusty!` : `Diagnostic Complete: ${score} / 6 Sharp`}</h3>
-      <p style="color:var(--text-muted);font-size:0.94rem;">
+      <p class="diag-res-intro">
         ${
           allSharp
             ? 'You aced every placement check — pick any stage to keep going.'
@@ -712,7 +712,7 @@
         }
       </p>
       <div class="diag-results-grid">${cards}</div>
-      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+      <div class="diag-res-actions">
         <button id="diag-start-rec" class="btn btn-primary" type="button">${
           allSharp ? 'Pick a Stage' : `Start Stage ${recStage.number} →`
         }</button>
