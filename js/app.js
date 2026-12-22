@@ -248,7 +248,7 @@
     els.stageFilterBar.innerHTML = filters
       .map(
         (f) =>
-          `<button class="filter-pill ${state.stageFilter === f.id ? 'active' : ''}" data-filter="${f.id}" type="button">${f.label}</button>`
+          `<button class="filter-pill ${state.stageFilter === f.id ? 'active' : ''}" data-filter="${f.id}" type="button" aria-pressed="${state.stageFilter === f.id}">${f.label}</button>`
       )
       .join('');
 
