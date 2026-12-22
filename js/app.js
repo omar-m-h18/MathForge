@@ -63,6 +63,7 @@
     diagPrompt: document.getElementById('diag-prompt'),
     diagForm: document.getElementById('diag-form'),
     diagInput: document.getElementById('diag-input'),
+    diagEmptyMsg: document.getElementById('diag-empty-msg'),
     diagSkipBtn: document.getElementById('diag-skip-btn'),
     // Practice
     backToDash: document.getElementById('back-to-dash'),
@@ -790,6 +791,9 @@
     els.diagPrompt.innerHTML = item.prob.promptHtml;
     els.diagInput.value = '';
     els.diagInput.placeholder = item.prob.placeholder || 'Type your answer...';
+    els.diagInput.setCustomValidity('');
+    els.diagInput.removeAttribute('aria-invalid');
+    els.diagEmptyMsg.classList.add('hidden');
     els.diagInput.focus();
   }
 
@@ -797,6 +801,18 @@
     const { index, problems, results } = state.diag;
     const item = problems[index];
     const raw = els.diagInput.value;
+    if (!skipped && !raw.trim()) {
+      const msg = 'Type an answer, or choose “Not sure (Skip)” to mark this stage rusty.';
+      els.diagInput.setCustomValidity(msg);
+      els.diagInput.setAttribute('aria-invalid', 'true');
+      els.diagEmptyMsg.classList.remove('hidden');
+      els.diagInput.reportValidity();
+      els.diagInput.focus();
+      return;
+    }
+    els.diagInput.setCustomValidity('');
+    els.diagInput.removeAttribute('aria-invalid');
+    els.diagEmptyMsg.classList.add('hidden');
     const correct = skipped ? false : Core.checkAnswer(raw, item.prob).correct;
     results.push({ stage: item.stage, skill: item.skill, correct, skipped, prob: item.prob, raw });
 
@@ -1029,6 +1045,11 @@
   els.diagForm.addEventListener('submit', (e) => {
     e.preventDefault();
     advanceDiagnostic(false);
+  });
+  els.diagInput.addEventListener('input', () => {
+    els.diagInput.setCustomValidity('');
+    els.diagInput.removeAttribute('aria-invalid');
+    els.diagEmptyMsg.classList.add('hidden');
   });
   els.diagSkipBtn.addEventListener('click', () => advanceDiagnostic(true));
 

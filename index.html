@@ -123,10 +123,13 @@
         <div id="diag-question-area">
           <div id="diag-prompt" class="problem-prompt">Loading...</div>
           <form id="diag-form" class="answer-form" autocomplete="off">
-            <input id="diag-input" class="answer-input" type="text" placeholder="Type your answer..." autofocus />
+            <input id="diag-input" class="answer-input" type="text" placeholder="Type your answer..." aria-label="Diagnostic answer" autofocus />
             <button class="btn btn-primary" type="submit">Next →</button>
             <button id="diag-skip-btn" class="btn btn-ghost" type="button">Not sure (Skip)</button>
           </form>
+          <p id="diag-empty-msg" class="diag-empty-msg hidden" role="alert">
+            Type an answer, or choose “Not sure (Skip)” to mark this stage rusty.
+          </p>
         </div>
 
         <div id="diag-results-area" class="hidden"></div>

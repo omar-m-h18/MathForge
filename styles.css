@@ -578,6 +578,17 @@ p {
   font-weight: 500;
 }
 
+.answer-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.diag-empty-msg {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
 .answer-input:focus {
   outline: none;
   border-color: var(--accent);
