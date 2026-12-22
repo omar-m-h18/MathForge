@@ -371,6 +371,8 @@
     div.innerHTML = `<strong>Hint ${state.revealedHints}:</strong> ${hintText}`;
     els.hintsBox.appendChild(div);
     els.hintsBox.classList.remove('hidden');
+    // Return focus to the answer field so the learner can keep typing.
+    if (!els.answerInput.disabled) els.answerInput.focus();
   }
 
   function renderStepsHtml(prob, interactive = false) {
@@ -722,12 +724,22 @@
   els.diagSkipBtn.addEventListener('click', () => advanceDiagnostic(true));
 
   document.addEventListener('keydown', (e) => {
+    // Diagnostic view: Esc returns to the stage map.
+    if (!els.diagnosticView.classList.contains('hidden')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        showDashboard();
+      }
+      return;
+    }
+
     if (els.practiceView.classList.contains('hidden')) return;
     if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
 
     if (e.key === 'Escape') {
       showDashboard();
-    } else if ((e.key === 'h' || e.key === 'H') && document.activeElement !== els.answerInput) {
+    } else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Works even while the answer input is focused (auto-focused on every problem).
       e.preventDefault();
       revealNextHint();
     } else if (e.key === 'Enter' && state.awaitingNext) {
