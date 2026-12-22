@@ -80,6 +80,7 @@
     keypadStrip: document.getElementById('keypad-strip'),
     hintsBox: document.getElementById('hints-box'),
     feedbackBox: document.getElementById('feedback-box'),
+    scratchpadArea: document.getElementById('scratchpad-area'),
     smartscoreVal: document.getElementById('smartscore-val'),
     smartscoreBar: document.getElementById('smartscore-bar'),
     medalBadge: document.getElementById('medal-badge'),
@@ -96,6 +97,34 @@
   // Last non-Blitz mode the learner chose (persisted across reloads).
   function preferredMode() {
     return state.progress.practiceMode === 'chill' ? 'chill' : 'smart';
+  }
+
+  function getScratchpads() {
+    const pads = state.progress.scratchpads;
+    if (!pads || typeof pads !== 'object' || Array.isArray(pads)) {
+      state.progress.scratchpads = {};
+    }
+    return state.progress.scratchpads;
+  }
+
+  function syncScratchpadForSkill() {
+    els.scratchpadArea.value = state.activeSkillId ? getScratchpads()[state.activeSkillId] || '' : '';
+  }
+
+  let scratchSaveTimer = null;
+  function scheduleScratchpadSave() {
+    if (scratchSaveTimer) clearTimeout(scratchSaveTimer);
+    scratchSaveTimer = setTimeout(() => {
+      scratchSaveTimer = null;
+      Adaptive.saveProgress(state.progress);
+    }, 250);
+  }
+
+  function cancelScratchpadSave() {
+    if (scratchSaveTimer) {
+      clearTimeout(scratchSaveTimer);
+      scratchSaveTimer = null;
+    }
   }
 
   function applyTheme(theme) {
@@ -409,6 +438,7 @@
     els.answerInput.value = '';
     els.answerInput.placeholder = prob.placeholder || 'Enter answer...';
     els.answerInput.disabled = false;
+    syncScratchpadForSkill();
     els.submitBtn.textContent = 'Submit';
     els.hintBtn.disabled = state.practiceMode === 'blitz';
     els.hintsLeft.textContent = String(prob.hints.length);
@@ -741,6 +771,8 @@
         state.progress = Adaptive.validateImportedProgress(reader.result);
         state.practiceMode = preferredMode();
         state.chillTier = state.progress.chillTier;
+        cancelScratchpadSave();
+        els.scratchpadArea.value = '';
         Adaptive.saveProgress(state.progress);
         applyTheme(state.progress.theme);
         renderDashboard();
@@ -759,6 +791,8 @@
     state.progress = fresh;
     state.practiceMode = fresh.practiceMode;
     state.chillTier = fresh.chillTier;
+    cancelScratchpadSave();
+    els.scratchpadArea.value = '';
     Adaptive.saveProgress(state.progress);
     renderDashboard();
   });
@@ -804,6 +838,14 @@
 
   els.answerForm.addEventListener('submit', handleSubmit);
   els.hintBtn.addEventListener('click', revealNextHint);
+  els.scratchpadArea.addEventListener('input', () => {
+    if (!state.activeSkillId) return;
+    const pads = getScratchpads();
+    const val = els.scratchpadArea.value;
+    if (val) pads[state.activeSkillId] = val;
+    else delete pads[state.activeSkillId];
+    scheduleScratchpadSave();
+  });
   els.diagForm.addEventListener('submit', (e) => {
     e.preventDefault();
     advanceDiagnostic(false);

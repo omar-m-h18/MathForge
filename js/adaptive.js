@@ -16,6 +16,7 @@
       blitzBest: 0,
       practiceMode: 'smart',
       chillTier: 1,
+      scratchpads: {},
     };
   }
 
@@ -41,6 +42,15 @@
     return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 1;
   }
 
+  function normalizeScratchpads(pads) {
+    if (!pads || typeof pads !== 'object' || Array.isArray(pads)) return {};
+    const clean = {};
+    for (const key of Object.keys(pads)) {
+      if (typeof pads[key] === 'string' && pads[key].length > 0) clean[key] = pads[key];
+    }
+    return clean;
+  }
+
   function loadProgress(storage) {
     const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
     if (!store) return defaultProgress();
@@ -56,6 +66,7 @@
         blitzBest: Number(parsed.blitzBest) || 0,
         practiceMode: normalizePracticeMode(parsed.practiceMode),
         chillTier: normalizeChillTier(parsed.chillTier),
+        scratchpads: normalizeScratchpads(parsed.scratchpads),
       };
     } catch (_) {
       return defaultProgress();
@@ -250,6 +261,7 @@
       blitzBest: Number(parsed.blitzBest) || 0,
       practiceMode: normalizePracticeMode(parsed.practiceMode),
       chillTier: normalizeChillTier(parsed.chillTier),
+      scratchpads: normalizeScratchpads(parsed.scratchpads),
     };
   }
 

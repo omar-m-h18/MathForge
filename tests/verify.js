@@ -133,6 +133,11 @@ const Stages = require('../js/stages.js');
   assert.strictEqual(importedPrefs.practiceMode, 'chill');
   assert.strictEqual(importedPrefs.chillTier, 3);
 
+  const importedPads = Adaptive.validateImportedProgress(
+    JSON.stringify({ skills: {}, xp: 0, scratchpads: { s1_pemdas: '12+8', bad: 5 } })
+  );
+  assert.deepStrictEqual(importedPads.scratchpads, { s1_pemdas: '12+8' });
+
   // Recent insights aggregate accuracy, misconception tags & latest misses
   const histProg = {
     skills: {},
