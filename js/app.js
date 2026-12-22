@@ -8,13 +8,15 @@
 
   const { Core, Adaptive, Tutor, Stages } = window.MathForge;
 
+  const savedProgress = Adaptive.loadProgress();
+
   const state = {
-    progress: Adaptive.loadProgress(),
+    progress: savedProgress,
     stageFilter: 'all',
     activeSkillId: null,
     rustyMixMode: false,
-    practiceMode: 'smart', // 'smart' | 'chill' | 'blitz'
-    chillTier: 1,
+    practiceMode: savedProgress.practiceMode || 'smart', // 'smart' | 'chill' | 'blitz'
+    chillTier: savedProgress.chillTier || 1,
     currentProblem: null,
     revealedHints: 0,
     awaitingNext: false,
@@ -85,6 +87,11 @@
 
   function getSkillState(skillId) {
     return state.progress.skills[skillId] || Adaptive.defaultSkillState();
+  }
+
+  // Last non-Blitz mode the learner chose (persisted across reloads).
+  function preferredMode() {
+    return state.progress.practiceMode === 'chill' ? 'chill' : 'smart';
   }
 
   function applyTheme(theme) {
@@ -206,7 +213,7 @@
     return Core.pick(unmastered.length > 0 ? unmastered : allIds);
   }
 
-  function startSkill(skillId, isRustyMix = false, mode = state.practiceMode) {
+  function startSkill(skillId, isRustyMix = false, mode = preferredMode()) {
     state.rustyMixMode = isRustyMix;
     state.activeSkillId = skillId;
     showView(els.practiceView);
@@ -218,6 +225,9 @@
     state.practiceMode = mode;
     document.querySelectorAll('.mode-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    document.querySelectorAll('.tier-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.tier) === state.chillTier);
     });
     els.chillBar.classList.toggle('hidden', mode !== 'chill');
     els.blitzBar.classList.toggle('hidden', mode !== 'blitz');
@@ -460,6 +470,9 @@
       justMastered = outcome.justMastered;
       deltaText = `SmartScore ${outcome.delta >= 0 ? '+' + outcome.delta : outcome.delta}`;
     } else {
+      const prevSk = getSkillState(state.activeSkillId);
+      const outcome = Adaptive.applyChillAttempt(prevSk, check.correct);
+      state.progress.skills[state.activeSkillId] = outcome.nextState;
       deltaText = '☕ Chill Mode (no score penalty)';
     }
 
@@ -577,7 +590,7 @@
       </div>`;
 
     document.getElementById('diag-start-rec').addEventListener('click', () => {
-      startSkill(recStage.skills[0].id, false, 'smart');
+      startSkill(recStage.skills[0].id, false, preferredMode());
     });
     document.getElementById('diag-done-dash').addEventListener('click', showDashboard);
   }
@@ -596,20 +609,20 @@
   els.stagesGrid.addEventListener('click', (e) => {
     const tile = e.target.closest('[data-skill]');
     if (!tile) return;
-    startSkill(tile.dataset.skill, false, 'smart');
+    startSkill(tile.dataset.skill, false, preferredMode());
   });
 
   els.weakSpotsList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-weak-skill]');
     if (!btn) return;
-    startSkill(btn.dataset.weakSkill, false, 'smart');
+    startSkill(btn.dataset.weakSkill, false, preferredMode());
   });
 
   els.brandBtn.addEventListener('click', showDashboard);
   els.backToDash.addEventListener('click', showDashboard);
   els.diagBackBtn.addEventListener('click', showDashboard);
   els.diagOpenBtn.addEventListener('click', startDiagnostic);
-  els.rustyMixBtn.addEventListener('click', () => startSkill(pickRustySkill(), true, 'smart'));
+  els.rustyMixBtn.addEventListener('click', () => startSkill(pickRustySkill(), true, preferredMode()));
   els.blitzOpenBtn.addEventListener('click', () => startSkill(Stages.STAGES[0].skills[0].id, true, 'blitz'));
   els.blitzRestartBtn.addEventListener('click', startBlitzSprint);
 
@@ -617,7 +630,7 @@
     const entries = Object.entries(state.progress.skills).sort(
       (a, b) => (b[1].lastPracticed || 0) - (a[1].lastPracticed || 0)
     );
-    startSkill(entries.length > 0 ? entries[0][0] : 's1_place_neg', false, 'smart');
+    startSkill(entries.length > 0 ? entries[0][0] : 's1_place_neg', false, preferredMode());
   });
 
   els.exportBtn.addEventListener('click', () => {
@@ -637,6 +650,8 @@
     reader.onload = () => {
       try {
         state.progress = Adaptive.validateImportedProgress(reader.result);
+        state.practiceMode = preferredMode();
+        state.chillTier = state.progress.chillTier;
         Adaptive.saveProgress(state.progress);
         applyTheme(state.progress.theme);
         renderDashboard();
@@ -650,7 +665,11 @@
 
   els.resetProgressBtn.addEventListener('click', () => {
     if (!window.confirm('Reset all SmartScores, XP, and history?')) return;
-    state.progress = { skills: {}, xp: 0, theme: state.progress.theme, history: [], blitzBest: 0 };
+    const fresh = Adaptive.defaultProgress();
+    fresh.theme = state.progress.theme;
+    state.progress = fresh;
+    state.practiceMode = fresh.practiceMode;
+    state.chillTier = fresh.chillTier;
     Adaptive.saveProgress(state.progress);
     renderDashboard();
   });
@@ -662,12 +681,21 @@
   });
 
   document.querySelectorAll('.mode-pill').forEach((btn) => {
-    btn.addEventListener('click', () => setPracticeMode(btn.dataset.mode, true));
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      setPracticeMode(mode, true);
+      if (mode !== 'blitz') {
+        state.progress.practiceMode = mode;
+        Adaptive.saveProgress(state.progress);
+      }
+    });
   });
 
   document.querySelectorAll('.tier-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.chillTier = Number(btn.dataset.tier);
+      state.progress.chillTier = state.chillTier;
+      Adaptive.saveProgress(state.progress);
       document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b === btn));
       loadNextProblem();
     });

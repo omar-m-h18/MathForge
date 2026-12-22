@@ -7,6 +7,18 @@
 
   const STORAGE_KEY = 'mathforge_progress_v1';
 
+  function defaultProgress() {
+    return {
+      skills: {},
+      xp: 0,
+      theme: 'light',
+      history: [],
+      blitzBest: 0,
+      practiceMode: 'smart',
+      chillTier: 1,
+    };
+  }
+
   function defaultSkillState() {
     return {
       smartScore: 0,
@@ -20,12 +32,21 @@
     };
   }
 
+  function normalizePracticeMode(mode) {
+    return mode === 'chill' ? 'chill' : 'smart';
+  }
+
+  function normalizeChillTier(tier) {
+    const n = Number(tier);
+    return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 1;
+  }
+
   function loadProgress(storage) {
     const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-    if (!store) return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
+    if (!store) return defaultProgress();
     try {
       const raw = store.getItem(STORAGE_KEY);
-      if (!raw) return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
+      if (!raw) return defaultProgress();
       const parsed = JSON.parse(raw);
       return {
         skills: parsed.skills || {},
@@ -33,9 +54,11 @@
         theme: parsed.theme || 'light',
         history: Array.isArray(parsed.history) ? parsed.history : [],
         blitzBest: Number(parsed.blitzBest) || 0,
+        practiceMode: normalizePracticeMode(parsed.practiceMode),
+        chillTier: normalizeChillTier(parsed.chillTier),
       };
     } catch (_) {
-      return { skills: {}, xp: 0, theme: 'light', history: [], blitzBest: 0 };
+      return defaultProgress();
     }
   }
 
@@ -124,6 +147,21 @@
     };
   }
 
+  /**
+   * Record a Chill Mode attempt: updates accuracy, attempt count & recency
+   * without touching SmartScore, streaks, or mastery.
+   */
+  function applyChillAttempt(skillState, isCorrect) {
+    const s = Object.assign({}, defaultSkillState(), skillState);
+    s.attempted += 1;
+    if (isCorrect) s.correct += 1;
+    s.lastPracticed = Date.now();
+    return {
+      nextState: s,
+      inChallengeZone: s.smartScore >= 90 && s.smartScore < 100,
+    };
+  }
+
   function getMedal(score) {
     if (score >= 100) return { id: 'gold', label: 'Mastered', icon: '★' };
     if (score >= 80) return { id: 'silver', label: 'Excellence', icon: '◆' };
@@ -172,15 +210,19 @@
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       history: Array.isArray(parsed.history) ? parsed.history.slice(-200) : [],
       blitzBest: Number(parsed.blitzBest) || 0,
+      practiceMode: normalizePracticeMode(parsed.practiceMode),
+      chillTier: normalizeChillTier(parsed.chillTier),
     };
   }
 
   const Adaptive = {
+    defaultProgress,
     defaultSkillState,
     loadProgress,
     saveProgress,
     getTierForScore,
     applyAttempt,
+    applyChillAttempt,
     getMedal,
     recordHistory,
     getWeakestSkills,

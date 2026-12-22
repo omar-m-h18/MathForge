@@ -117,6 +117,21 @@ const Stages = require('../js/stages.js');
 
   const imported = Adaptive.validateImportedProgress(JSON.stringify(prog));
   assert.strictEqual(imported.blitzBest, 7);
+  assert.strictEqual(imported.practiceMode, 'smart');
+  assert.strictEqual(imported.chillTier, 1);
+
+  // Chill attempts update accuracy & recency without moving SmartScore
+  const chill = Adaptive.applyChillAttempt({ smartScore: 42, attempted: 2, correct: 1 }, true);
+  assert.strictEqual(chill.nextState.smartScore, 42, 'Chill must not change SmartScore');
+  assert.strictEqual(chill.nextState.attempted, 3);
+  assert.strictEqual(chill.nextState.correct, 2);
+  assert.ok(chill.nextState.lastPracticed > 0);
+
+  const importedPrefs = Adaptive.validateImportedProgress(
+    JSON.stringify({ skills: {}, xp: 0, practiceMode: 'chill', chillTier: 3 })
+  );
+  assert.strictEqual(importedPrefs.practiceMode, 'chill');
+  assert.strictEqual(importedPrefs.chillTier, 3);
   assert.ok(Tutor.getKeypadSymbols('ineq').includes('<='));
   console.log('✓ Adaptive SmartScore, Weak-Spot Tracker, Backup & Keypad verified.');
 }
