@@ -158,6 +158,30 @@ const Stages = require('../js/stages.js');
   assert.strictEqual(insights.accuracy, 25);
   assert.deepStrictEqual(insights.tags[0], { tag: 'Sign Flip', count: 2 });
   assert.strictEqual(insights.misses.length, 2);
+
+  // Recent miss cards retain the question and correct answer for review
+  const recordProg = { skills: {}, history: [] };
+  const longQuestion = 'x'.repeat(250);
+  Adaptive.recordHistory(recordProg, {
+    skillId: 's2_fractions',
+    correct: false,
+    tag: 'Sign Flip',
+    question: 'Add 1/2 + 1/3',
+    answer: '5/6',
+  });
+  Adaptive.recordHistory(recordProg, {
+    skillId: 's2_fractions',
+    correct: false,
+    question: longQuestion,
+    answer: '1/2',
+  });
+  assert.strictEqual(recordProg.history[0].question, 'Add 1/2 + 1/3');
+  assert.strictEqual(recordProg.history[0].answer, '5/6');
+  assert.strictEqual(recordProg.history[1].question.length, 200);
+  const recordInsights = Adaptive.getRecentInsights(recordProg, Stages.SKILL_MAP);
+  assert.strictEqual(recordInsights.misses[0].question, longQuestion.slice(0, 200));
+  assert.strictEqual(recordInsights.misses[1].answer, '5/6');
+  assert.strictEqual(recordInsights.misses[1].skillId, 's2_fractions');
   assert.strictEqual(insights.misses[0].skillId, 's2_fractions');
   assert.ok(Tutor.getKeypadSymbols('ineq').includes('<='));
   console.log('✓ Adaptive SmartScore, Weak-Spot Tracker, Backup & Keypad verified.');

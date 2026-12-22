@@ -959,6 +959,21 @@ kbd {
   color: var(--text-muted);
 }
 
+.slip-question {
+  margin-top: 0.3rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.slip-answer {
+  margin-top: 0.1rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 .slip-tags {
   display: flex;
   flex-wrap: wrap;

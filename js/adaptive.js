@@ -42,6 +42,10 @@
     return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 1;
   }
 
+  function sanitizeHistoryText(value) {
+    return typeof value === 'string' ? value.slice(0, 200) : null;
+  }
+
   function normalizeScratchpads(pads) {
     if (!pads || typeof pads !== 'object' || Array.isArray(pads)) return {};
     const clean = {};
@@ -187,6 +191,8 @@
       skillId: entry.skillId,
       correct: !!entry.correct,
       tag: entry.tag || null,
+      question: sanitizeHistoryText(entry.question),
+      answer: sanitizeHistoryText(entry.answer),
       ts: Date.now(),
     });
     progress.history = list;
@@ -237,7 +243,14 @@
       if (!h || h.correct) continue;
       const skill = skillMap ? skillMap[h.skillId] : null;
       if (skillMap && !skill) continue;
-      misses.push({ skillId: h.skillId, skill, tag: h.tag || 'Review Steps', ts: h.ts || null });
+      misses.push({
+        skillId: h.skillId,
+        skill,
+        tag: h.tag || 'Review Steps',
+        question: typeof h.question === 'string' ? h.question : null,
+        answer: typeof h.answer === 'string' ? h.answer : null,
+        ts: h.ts || null,
+      });
     }
 
     return {

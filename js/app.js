@@ -220,7 +220,7 @@
     } else {
       els.slipUpsTags.classList.remove('hidden');
       els.slipUpsTags.innerHTML = insights.tags
-        .map((t) => `<span class="slip-tag"><strong>${t.count}×</strong> ${t.tag}</span>`)
+        .map((t) => `<span class="slip-tag"><strong>${t.count}×</strong> ${escapeHtml(t.tag)}</span>`)
         .join('');
     }
 
@@ -242,7 +242,9 @@
         <div class="weak-spot-item">
           <div>
             <div class="weak-spot-title">${m.skill.code} ${m.skill.name}</div>
-            <div class="weak-spot-meta">${m.tag}${m.ts ? ` · ${formatRelativeTime(m.ts)}` : ''}</div>
+            <div class="weak-spot-meta">${escapeHtml(m.tag)}${m.ts ? ` · ${formatRelativeTime(m.ts)}` : ''}</div>
+            ${m.question ? `<div class="slip-question">${escapeHtml(m.question)}</div>` : ''}
+            ${m.answer ? `<div class="slip-answer">Answer: <strong>${escapeHtml(m.answer)}</strong></div>` : ''}
           </div>
           <button class="btn btn-secondary btn-sm" data-slip-skill="${m.skillId}" type="button">Practice →</button>
         </div>`
@@ -654,7 +656,12 @@
         state.blitz.score += 1;
         state.progress.xp += 10;
         els.blitzScore.textContent = String(state.blitz.score);
-        Adaptive.recordHistory(state.progress, { skillId: state.activeSkillId, correct: true });
+        Adaptive.recordHistory(state.progress, {
+          skillId: state.activeSkillId,
+          correct: true,
+          question: prob.promptText || null,
+          answer: prob.displayAnswer || null,
+        });
         Adaptive.saveProgress(state.progress);
         updateHeaderStats();
         loadNextProblem();
@@ -698,6 +705,8 @@
       skillId: state.activeSkillId,
       correct: check.correct,
       tag: diagIfWrong ? diagIfWrong.tag : null,
+      question: prob.promptText || null,
+      answer: prob.displayAnswer || null,
     });
 
     let deltaText = '';
