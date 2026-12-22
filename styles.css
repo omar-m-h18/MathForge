@@ -969,7 +969,7 @@ kbd {
 
 .diag-results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 0.75rem;
   margin: 1rem 0 1.25rem;
 }
@@ -979,6 +979,40 @@ kbd {
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-2);
+}
+
+.diag-res-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.diag-res-review {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.diag-res-problem {
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.diag-res-answer {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.diag-res-answer code {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--text);
 }
 
 .diag-res-item.pass {

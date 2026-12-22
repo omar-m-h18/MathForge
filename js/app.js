@@ -553,7 +553,7 @@
     const item = problems[index];
     const raw = els.diagInput.value;
     const correct = skipped ? false : Core.checkAnswer(raw, item.prob).correct;
-    results.push({ stage: item.stage, skill: item.skill, correct, skipped });
+    results.push({ stage: item.stage, skill: item.skill, correct, skipped, prob: item.prob, raw });
 
     if (index + 1 < problems.length) {
       state.diag.index += 1;
@@ -571,13 +571,25 @@
     const score = state.diag.results.filter((r) => r.correct).length;
 
     const cards = state.diag.results
-      .map(
-        (r) => `
+      .map((r) => {
+        const status = r.correct ? '✓ Sharp' : r.skipped ? '⏭ Skipped (Rusty)' : '✗ Rusty';
+        const review = r.correct
+          ? ''
+          : `
+            <div class="diag-res-review">
+              <div class="diag-res-problem">${r.prob.promptHtml}</div>
+              <div class="diag-res-answer">Correct answer: <code>${r.prob.displayAnswer}</code></div>
+              <button class="btn btn-secondary btn-sm" data-diag-practice="${r.skill.id}" type="button">Practice ${r.skill.code} →</button>
+            </div>`;
+        return `
         <div class="diag-res-item ${r.correct ? 'pass' : 'miss'}">
-          <div style="font-weight:700;font-size:0.88rem;">Stage ${r.stage.number}: ${r.stage.title}</div>
-          <div style="font-size:0.82rem;color:var(--text-muted);">${r.correct ? '✓ Sharp' : r.skipped ? '⏭ Skipped (Rusty)' : '✗ Rusty'}</div>
-        </div>`
-      )
+          <div class="diag-res-top">
+            <div style="font-weight:700;font-size:0.88rem;">Stage ${r.stage.number}: ${r.stage.title}</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);">${status}</div>
+          </div>
+          ${review}
+        </div>`;
+      })
       .join('');
 
     els.diagResultsArea.innerHTML = `
@@ -593,6 +605,9 @@
 
     document.getElementById('diag-start-rec').addEventListener('click', () => {
       startSkill(recStage.skills[0].id, false, preferredMode());
+    });
+    els.diagResultsArea.querySelectorAll('[data-diag-practice]').forEach((btn) => {
+      btn.addEventListener('click', () => startSkill(btn.dataset.diagPractice, false, preferredMode()));
     });
     document.getElementById('diag-done-dash').addEventListener('click', showDashboard);
   }
