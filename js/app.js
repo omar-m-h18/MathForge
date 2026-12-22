@@ -20,6 +20,9 @@
     currentProblem: null,
     revealedHints: 0,
     awaitingNext: false,
+    retrying: false,
+    firstMissDiag: null,
+    wrongDeltaText: '',
     blitz: { timerId: null, timeLeft: 60, score: 0, active: false },
     diag: { index: 0, problems: [], results: [] },
   };
@@ -90,6 +93,15 @@
     statStreak: document.getElementById('stat-streak'),
     statBest: document.getElementById('stat-best'),
   };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function getSkillState(skillId) {
     return state.progress.skills[skillId] || Adaptive.defaultSkillState();
@@ -458,6 +470,9 @@
     state.currentProblem = prob;
     state.revealedHints = 0;
     state.awaitingNext = false;
+    state.retrying = false;
+    state.firstMissDiag = null;
+    state.wrongDeltaText = '';
 
     els.practiceStageBadge.textContent =
       state.practiceMode === 'blitz'
@@ -474,6 +489,7 @@
     els.answerInput.placeholder = prob.placeholder || 'Enter answer...';
     els.answerInput.disabled = false;
     syncScratchpadForSkill();
+    els.submitBtn.disabled = false;
     els.submitBtn.textContent = 'Submit';
     els.hintBtn.disabled = state.practiceMode === 'blitz';
     els.hintsLeft.textContent = String(prob.hints.length);
@@ -541,6 +557,77 @@
     });
   }
 
+  function renderWrongOffer(diag, deltaText, isRetry = false) {
+    state.awaitingNext = false;
+    els.answerInput.disabled = true;
+    els.submitBtn.disabled = true;
+    els.hintBtn.disabled =
+      state.practiceMode === 'blitz' ||
+      state.revealedHints >= (state.currentProblem ? state.currentProblem.hints.length : 0);
+    els.feedbackBox.className = 'feedback-box wrong';
+    els.feedbackBox.innerHTML = `
+      <div class="feedback-head">
+        <span class="feedback-title">${isRetry ? 'Still not quite — keep working on it' : 'Not quite — give it another go'}</span>
+        <span>${escapeHtml(deltaText)}</span>
+      </div>
+      <div class="diag-box"><span class="diag-tag">${escapeHtml(diag.tag)}</span>${escapeHtml(diag.message)}</div>
+      <p class="retry-note">${
+        isRetry
+          ? 'Your first attempt already counted. This retry is practice only.'
+          : 'The correct answer is hidden for now. Try again or show the full solution.'
+      }</p>
+      <div class="retry-actions">
+        <button id="retry-btn" class="btn btn-primary btn-sm" type="button">Try Again</button>
+        <button id="show-solution-btn" class="btn btn-ghost btn-sm" type="button">Show Answer &amp; Steps</button>
+      </div>`;
+    els.feedbackBox.classList.remove('hidden');
+    document.getElementById('retry-btn').addEventListener('click', beginRetry);
+    document.getElementById('show-solution-btn').addEventListener('click', showSolution);
+  }
+
+  function beginRetry() {
+    if (!state.currentProblem || state.practiceMode === 'blitz') return;
+    state.retrying = true;
+    state.awaitingNext = false;
+    els.feedbackBox.className = 'feedback-box hidden';
+    els.feedbackBox.innerHTML = '';
+    els.answerInput.disabled = false;
+    els.answerInput.value = '';
+    els.submitBtn.disabled = false;
+    els.submitBtn.textContent = 'Check Answer';
+    els.hintBtn.disabled = state.revealedHints >= state.currentProblem.hints.length;
+    els.answerInput.focus();
+  }
+
+  function showSolution() {
+    const prob = state.currentProblem;
+    if (!prob) return;
+    const diag = state.firstMissDiag || {
+      tag: 'Review Steps',
+      message: 'Walk through the step-by-step breakdown below.',
+    };
+    state.retrying = false;
+    state.awaitingNext = true;
+    els.answerInput.disabled = true;
+    els.answerInput.value = '';
+    els.submitBtn.disabled = false;
+    els.submitBtn.textContent = 'Next Problem →';
+    els.hintBtn.disabled = true;
+    els.feedbackBox.className = 'feedback-box wrong';
+    els.feedbackBox.innerHTML = `
+      <div class="feedback-head">
+        <span class="feedback-title">✗ Not quite — Correct answer: <code>${prob.displayAnswer}</code></span>
+        <span>${escapeHtml(state.wrongDeltaText)}</span>
+      </div>
+      <div class="diag-box"><span class="diag-tag">${escapeHtml(diag.tag)}</span>${escapeHtml(diag.message)}</div>
+      ${renderStepsHtml(prob, true)}
+      <button id="next-after-wrong" class="btn btn-primary btn-sm" type="button">Got it, Next Problem →</button>`;
+    els.feedbackBox.classList.remove('hidden');
+    wireStepWalker(prob.steps.length);
+    const nextBtn = document.getElementById('next-after-wrong');
+    if (nextBtn) nextBtn.addEventListener('click', loadNextProblem);
+  }
+
   function handleSubmit(e) {
     e.preventDefault();
     if (state.awaitingNext) {
@@ -585,6 +672,28 @@
 
     const usedHint = state.revealedHints > 0;
     const diagIfWrong = check.correct ? null : Tutor.diagnoseError(raw, check, prob);
+
+    if (state.retrying) {
+      if (check.correct) {
+        state.retrying = false;
+        state.awaitingNext = true;
+        els.answerInput.disabled = true;
+        els.submitBtn.disabled = false;
+        els.submitBtn.textContent = 'Next Problem →';
+        els.hintBtn.disabled = true;
+        els.feedbackBox.className = 'feedback-box correct';
+        els.feedbackBox.innerHTML = `
+          <div class="feedback-head">
+            <span class="feedback-title">✓ Corrected — nice recovery!</span>
+            <span>Retry practice · no score change</span>
+          </div>`;
+        els.feedbackBox.classList.remove('hidden');
+      } else {
+        renderWrongOffer(diagIfWrong, 'Retry practice · no score change', true);
+      }
+      return;
+    }
+
     Adaptive.recordHistory(state.progress, {
       skillId: state.activeSkillId,
       correct: check.correct,
@@ -616,12 +725,14 @@
     updateHeaderStats();
     updateTelemetry();
 
-    state.awaitingNext = true;
     els.answerInput.disabled = true;
     els.hintBtn.disabled = true;
     els.submitBtn.textContent = 'Next Problem →';
 
     if (check.correct) {
+      state.retrying = false;
+      state.awaitingNext = true;
+      els.submitBtn.disabled = false;
       const masteryMsg = justMastered ? ' 🎉 SKILL MASTERED (100/100)!' : '';
       els.feedbackBox.className = 'feedback-box correct';
       els.feedbackBox.innerHTML = `
@@ -633,22 +744,13 @@
           <summary style="cursor:pointer;font-size:0.88rem;font-weight:600;">View Offline Tutor Derivation</summary>
           ${renderStepsHtml(prob, false)}
         </details>`;
+      els.feedbackBox.classList.remove('hidden');
     } else {
-      els.feedbackBox.className = 'feedback-box wrong';
-      els.feedbackBox.innerHTML = `
-        <div class="feedback-head">
-          <span class="feedback-title">✗ Not quite — Correct answer: <code>${prob.displayAnswer}</code></span>
-          <span>${deltaText}</span>
-        </div>
-        <div class="diag-box"><span class="diag-tag">${diagIfWrong.tag}</span>${diagIfWrong.message}</div>
-        ${renderStepsHtml(prob, true)}
-        <button id="next-after-wrong" class="btn btn-primary btn-sm" type="button">Got it, Next Problem →</button>`;
-      wireStepWalker(prob.steps.length);
-      const nextBtn = document.getElementById('next-after-wrong');
-      if (nextBtn) nextBtn.addEventListener('click', loadNextProblem);
+      state.retrying = false;
+      state.firstMissDiag = diagIfWrong;
+      state.wrongDeltaText = deltaText;
+      renderWrongOffer(diagIfWrong, deltaText, false);
     }
-
-    els.feedbackBox.classList.remove('hidden');
   }
 
   // =========================================================================

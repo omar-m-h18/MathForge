@@ -617,6 +617,20 @@ p {
   margin-bottom: 0.65rem;
 }
 
+.retry-note {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
 .feedback-title {
   font-size: 1.08rem;
   font-weight: 800;
