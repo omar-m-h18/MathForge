@@ -45,7 +45,7 @@
         <button id="blitz-open-btn" class="btn btn-secondary btn-sm" type="button" title="60-second mental math sprint">
           ⏱️ 60s Blitz
         </button>
-        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle Light/Dark theme" aria-label="Toggle theme">
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
           🌙
         </button>
       </div>
@@ -166,9 +166,9 @@
 
         <!-- MODE SWITCHER -->
         <div class="mode-bar" role="group" aria-label="Practice mode">
-          <button class="mode-pill active" data-mode="smart" type="button" title="IXL-style 0–100 SmartScore">🎯 SmartScore</button>
-          <button class="mode-pill" data-mode="chill" type="button" title="No score penalty + pick any Tier 1–4">☕ Chill Mode</button>
-          <button class="mode-pill" data-mode="blitz" type="button" title="60-second timed sprint">⏱️ 60s Blitz</button>
+          <button class="mode-pill active" data-mode="smart" type="button" title="IXL-style 0–100 SmartScore" aria-pressed="true">🎯 SmartScore</button>
+          <button class="mode-pill" data-mode="chill" type="button" title="No score penalty + pick any Tier 1–4" aria-pressed="false">☕ Chill Mode</button>
+          <button class="mode-pill" data-mode="blitz" type="button" title="60-second timed sprint" aria-pressed="false">⏱️ 60s Blitz</button>
         </div>
       </div>
 
@@ -176,10 +176,10 @@
       <div id="chill-bar" class="card submode-bar hidden">
         <span class="submode-info">☕ <strong>Chill Mode:</strong> No SmartScore deductions. Choose any difficulty tier:</span>
         <div class="tier-selector" role="group" aria-label="Select difficulty tier">
-          <button class="tier-btn active" data-tier="1" type="button">Tier 1 (Warm-Up)</button>
-          <button class="tier-btn" data-tier="2" type="button">Tier 2 (Steady)</button>
-          <button class="tier-btn" data-tier="3" type="button">Tier 3 (Solid)</button>
-          <button class="tier-btn" data-tier="4" type="button">Tier 4 (Stretch)</button>
+          <button class="tier-btn active" data-tier="1" type="button" aria-pressed="true">Tier 1 (Warm-Up)</button>
+          <button class="tier-btn" data-tier="2" type="button" aria-pressed="false">Tier 2 (Steady)</button>
+          <button class="tier-btn" data-tier="3" type="button" aria-pressed="false">Tier 3 (Solid)</button>
+          <button class="tier-btn" data-tier="4" type="button" aria-pressed="false">Tier 4 (Stretch)</button>
         </div>
       </div>
 
@@ -223,10 +223,10 @@
             <div id="keypad-strip" class="keypad-strip" aria-label="Quick math symbols"></div>
 
             <!-- PROGRESSIVE HINTS -->
-            <div id="hints-box" class="hints-box hidden"></div>
+            <div id="hints-box" class="hints-box hidden" role="status" aria-live="polite"></div>
 
             <!-- FEEDBACK & OFFLINE TUTOR -->
-            <div id="feedback-box" class="feedback-box hidden"></div>
+            <div id="feedback-box" class="feedback-box hidden" role="status" aria-live="polite" aria-atomic="true"></div>
           </div>
 
           <!-- COLLAPSIBLE SCRATCHPAD -->
@@ -236,6 +236,7 @@
               id="scratchpad-area"
               class="scratchpad-area"
               rows="4"
+              aria-label="Mental scratchpad for this skill"
               placeholder="Example: 14 × 6 = (10 × 6) + (4 × 6) = 60 + 24 = 84..."
             ></textarea>
           </details>

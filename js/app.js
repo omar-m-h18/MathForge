@@ -172,7 +172,12 @@
 
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    els.themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+    const isDark = theme === 'dark';
+    els.themeToggle.textContent = isDark ? '☀️' : '🌙';
+    const label = isDark ? 'Switch to light theme' : 'Switch to dark theme';
+    els.themeToggle.setAttribute('aria-label', label);
+    els.themeToggle.setAttribute('title', label);
+    els.themeToggle.setAttribute('aria-pressed', String(isDark));
   }
 
   function updateHeaderStats() {
@@ -478,10 +483,14 @@
   function setPracticeMode(mode, reload = true) {
     state.practiceMode = mode;
     document.querySelectorAll('.mode-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mode === mode);
+      const active = btn.dataset.mode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
     document.querySelectorAll('.tier-btn').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.tier) === state.chillTier);
+      const active = Number(btn.dataset.tier) === state.chillTier;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
     els.chillBar.classList.toggle('hidden', mode !== 'chill');
     els.blitzBar.classList.toggle('hidden', mode !== 'blitz');
@@ -1158,7 +1167,11 @@
       state.chillTier = Number(btn.dataset.tier);
       state.progress.chillTier = state.chillTier;
       persistProgress();
-      document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tier-btn').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
       loadNextProblem();
     });
   });
