@@ -710,8 +710,12 @@
         <button id="show-solution-btn" class="btn btn-ghost btn-sm" type="button">Show Answer &amp; Steps</button>
       </div>`;
     els.feedbackBox.classList.remove('hidden');
-    document.getElementById('retry-btn').addEventListener('click', beginRetry);
-    document.getElementById('show-solution-btn').addEventListener('click', showSolution);
+    const retryBtn = document.getElementById('retry-btn');
+    const solutionBtn = document.getElementById('show-solution-btn');
+    retryBtn.addEventListener('click', beginRetry);
+    solutionBtn.addEventListener('click', showSolution);
+    // The answer input is disabled now, so place keyboard focus on Try Again.
+    retryBtn.focus();
   }
 
   function beginRetry() {
@@ -754,7 +758,11 @@
     els.feedbackBox.classList.remove('hidden');
     wireStepWalker(prob.steps.length);
     const nextBtn = document.getElementById('next-after-wrong');
-    if (nextBtn) nextBtn.addEventListener('click', loadNextProblem);
+    if (nextBtn) {
+      nextBtn.addEventListener('click', loadNextProblem);
+      // The trigger button was replaced by the solution; focus the way forward.
+      nextBtn.focus();
+    }
   }
 
   function handleSubmit(e) {
@@ -828,6 +836,7 @@
             <span>Retry practice · no score change</span>
           </div>`;
         els.feedbackBox.classList.remove('hidden');
+        els.submitBtn.focus();
       } else {
         renderWrongOffer(diagIfWrong, 'Retry practice · no score change', true);
       }
@@ -887,6 +896,7 @@
           ${renderStepsHtml(prob, false)}
         </details>`;
       els.feedbackBox.classList.remove('hidden');
+      els.submitBtn.focus();
     } else {
       state.retrying = false;
       state.firstMissDiag = diagIfWrong;
