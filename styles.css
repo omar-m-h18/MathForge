@@ -1453,3 +1453,58 @@ body.onboarding-minimal .topbar-actions {
   }
 }
 
+/* PHONE STAGE MAP: 2-up compact skill tiles so 24 skills stay scannable */
+@media (max-width: 565px) {
+  .stage-card {
+    padding: 0.85rem;
+  }
+
+  .stage-header {
+    margin-bottom: 0.8rem;
+    gap: 0.5rem;
+  }
+
+  .stage-title-wrap {
+    gap: 0.6rem;
+  }
+
+  .stage-header h3 {
+    font-size: 1rem;
+  }
+
+  .stage-header p {
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .skills-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .skill-tile {
+    padding: 0.75rem;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .skill-tile-top {
+    font-size: 0.75rem;
+  }
+
+  .skill-name {
+    font-size: 0.9rem;
+  }
+
+  .skill-desc {
+    font-size: 0.82rem;
+    line-height: 1.42;
+  }
+}
+
+@media (max-width: 340px) {
+  .skills-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
