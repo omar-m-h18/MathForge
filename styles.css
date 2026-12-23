@@ -922,6 +922,20 @@ kbd {
   color: var(--text);
 }
 
+/* SAVE WARNING BANNER */
+.storage-warning {
+  max-width: 1140px;
+  margin: 0.75rem auto 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .backup-status {
   align-self: center;
   font-size: 0.82rem;

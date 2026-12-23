@@ -167,6 +167,13 @@ const Stages = require('../js/stages.js');
     JSON.stringify({ skills: {}, lastDiagnostic: { ts: 1, results: [{ stageNumber: 99, skillId: 'x' }] } })
   );
   assert.strictEqual(badDiag.lastDiagnostic, null);
+
+  // Save reports storage failures instead of silently swallowing them
+  const brokenStore = { setItem: () => { throw new Error('quota'); } };
+  assert.strictEqual(Adaptive.saveProgress({ skills: {} }, brokenStore), false);
+  const memory = { value: null, setItem(k, v) { this.value = v; } };
+  assert.strictEqual(Adaptive.saveProgress({ skills: { s1_pemdas: {} } }, memory), true);
+  assert.ok(memory.value.includes('s1_pemdas'));
   assert.throws(() => Adaptive.validateImportedProgress('{bad json'), /Invalid MathForge backup file/);
   assert.throws(() => Adaptive.validateImportedProgress('{"xp": 3}'), /Invalid MathForge backup file/);
   assert.strictEqual(Adaptive.getMedal(0).label, 'Unstarted');

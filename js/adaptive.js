@@ -125,8 +125,9 @@
     if (!store) return;
     try {
       store.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
     } catch (_) {
-      // Ignore storage quota errors
+      return false;
     }
   }
 

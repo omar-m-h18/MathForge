@@ -56,6 +56,7 @@
     resetProgressBtn: document.getElementById('reset-progress-btn'),
     backupStatus: document.getElementById('backup-status'),
     themeToggle: document.getElementById('theme-toggle'),
+    storageWarning: document.getElementById('storage-warning'),
     // Diagnostic
     diagBackBtn: document.getElementById('diag-back-btn'),
     diagProgressWrap: document.getElementById('diag-progress-wrap'),
@@ -110,6 +111,28 @@
       .replace(/'/g, '&#39;');
   }
 
+  function persistProgress() {
+    const ok = Adaptive.saveProgress(state.progress);
+    if (els.storageWarning) els.storageWarning.classList.toggle('hidden', ok);
+    return ok;
+  }
+
+  function isOnboardingDone() {
+    try {
+      return localStorage.getItem('mathforge_onboarding_done') === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function markOnboardingDone() {
+    try {
+      localStorage.setItem('mathforge_onboarding_done', 'true');
+    } catch (_) {
+      // Storage unavailable; the app still works for this session.
+    }
+  }
+
   function getSkillState(skillId) {
     return state.progress.skills[skillId] || Adaptive.defaultSkillState();
   }
@@ -136,7 +159,7 @@
     if (scratchSaveTimer) clearTimeout(scratchSaveTimer);
     scratchSaveTimer = setTimeout(() => {
       scratchSaveTimer = null;
-      Adaptive.saveProgress(state.progress);
+      persistProgress();
     }, 250);
   }
 
@@ -431,7 +454,7 @@
 
   function showDashboard() {
     document.body.classList.remove('onboarding-minimal');
-    localStorage.setItem('mathforge_onboarding_done', 'true');
+    markOnboardingDone();
     state.rustyMixMode = false;
     state.activeSkillId = null;
     showView(els.dashboardView);
@@ -498,7 +521,7 @@
     const isNewBest = state.blitz.score > (state.progress.blitzBest || 0);
     if (isNewBest) {
       state.progress.blitzBest = state.blitz.score;
-      Adaptive.saveProgress(state.progress);
+      persistProgress();
       els.blitzBest.textContent = String(state.blitz.score);
     }
     els.feedbackBox.className = 'feedback-box correct';
@@ -758,7 +781,7 @@
           question: prob.promptText || null,
           answer: prob.displayAnswer || null,
         });
-        Adaptive.saveProgress(state.progress);
+        persistProgress();
         updateHeaderStats();
         loadNextProblem();
       } else {
@@ -829,9 +852,9 @@
     }
 
     state.progress.xp += xpEarned;
-    Adaptive.saveProgress(state.progress);
+    persistProgress();
     document.body.classList.remove('onboarding-minimal');
-    localStorage.setItem('mathforge_onboarding_done', 'true');
+    markOnboardingDone();
     updateHeaderStats();
     updateTelemetry();
 
@@ -950,7 +973,7 @@
           answer: r.prob.displayAnswer || '',
         })),
       };
-      Adaptive.saveProgress(state.progress);
+      persistProgress();
     }
 
     const cards = state.diag.results
@@ -1085,7 +1108,7 @@
         state.chillTier = state.progress.chillTier;
         cancelScratchpadSave();
         els.scratchpadArea.value = '';
-        Adaptive.saveProgress(state.progress);
+        persistProgress();
         applyTheme(state.progress.theme);
         renderDashboard();
         showBackupStatus('Backup restored.');
@@ -1108,14 +1131,14 @@
     state.chillTier = fresh.chillTier;
     cancelScratchpadSave();
     els.scratchpadArea.value = '';
-    Adaptive.saveProgress(state.progress);
+    persistProgress();
     renderDashboard();
     showBackupStatus('Progress reset.');
   });
 
   els.themeToggle.addEventListener('click', () => {
     state.progress.theme = state.progress.theme === 'dark' ? 'light' : 'dark';
-    Adaptive.saveProgress(state.progress);
+    persistProgress();
     applyTheme(state.progress.theme);
   });
 
@@ -1125,7 +1148,7 @@
       setPracticeMode(mode, true);
       if (mode !== 'blitz') {
         state.progress.practiceMode = mode;
-        Adaptive.saveProgress(state.progress);
+        persistProgress();
       }
     });
   });
@@ -1134,7 +1157,7 @@
     btn.addEventListener('click', () => {
       state.chillTier = Number(btn.dataset.tier);
       state.progress.chillTier = state.chillTier;
-      Adaptive.saveProgress(state.progress);
+      persistProgress();
       document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b === btn));
       loadNextProblem();
     });
@@ -1202,7 +1225,7 @@
   applyTheme(state.progress.theme || 'light');
   const isFirstTime = state.progress.xp === 0 &&
     Object.keys(state.progress.skills).length === 0 &&
-    !localStorage.getItem('mathforge_onboarding_done');
+    !isOnboardingDone();
   if (isFirstTime) {
     // R1/R2: Drop straight into a live Stage 1 warm-up problem instead of a 24-card dashboard
     const firstSkillId = (Stages.STAGES[0] && Stages.STAGES[0].skills[0] && Stages.STAGES[0].skills[0].id) || Object.keys(Stages.SKILL_MAP)[0];
