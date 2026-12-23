@@ -137,6 +137,36 @@ const Stages = require('../js/stages.js');
     JSON.stringify({ skills: {}, xp: 0, scratchpads: { s1_pemdas: '12+8', bad: 5 } })
   );
   assert.deepStrictEqual(importedPads.scratchpads, { s1_pemdas: '12+8' });
+
+  // Last placement check persists with recomputed score and drops malformed rows
+  const savedDiag = {
+    ts: 123456,
+    score: 99,
+    allSharp: true,
+    recommendedStageNumber: 2,
+    recommendedSkillId: 's2_fractions',
+    results: [
+      { stageNumber: 1, stageTitle: 'Mental Warm-Up', skillId: 's1_pemdas', skillCode: '1.4', correct: true },
+      { stageNumber: 2, stageTitle: 'Fractions', skillId: 's2_fractions', skillCode: '2.1', correct: false, question: '1/2 + 1/3', answer: '5/6' },
+      { stageNumber: 99, skillId: 'bad', correct: true },
+    ],
+  };
+  const importedDiag = Adaptive.validateImportedProgress(JSON.stringify({ skills: {}, lastDiagnostic: savedDiag }));
+  assert.strictEqual(importedDiag.lastDiagnostic.total, 2);
+  assert.strictEqual(importedDiag.lastDiagnostic.score, 1);
+  assert.strictEqual(importedDiag.lastDiagnostic.allSharp, false);
+  assert.strictEqual(importedDiag.lastDiagnostic.results[1].question, '1/2 + 1/3');
+  assert.strictEqual(importedDiag.lastDiagnostic.results[1].answer, '5/6');
+  const fakeStore = {
+    getItem: () => JSON.stringify({ skills: {}, lastDiagnostic: savedDiag }),
+  };
+  const loadedDiag = Adaptive.loadProgress(fakeStore);
+  assert.strictEqual(loadedDiag.lastDiagnostic.score, 1);
+  assert.strictEqual(loadedDiag.lastDiagnostic.recommendedStageNumber, 2);
+  const badDiag = Adaptive.validateImportedProgress(
+    JSON.stringify({ skills: {}, lastDiagnostic: { ts: 1, results: [{ stageNumber: 99, skillId: 'x' }] } })
+  );
+  assert.strictEqual(badDiag.lastDiagnostic, null);
   assert.throws(() => Adaptive.validateImportedProgress('{bad json'), /Invalid MathForge backup file/);
   assert.throws(() => Adaptive.validateImportedProgress('{"xp": 3}'), /Invalid MathForge backup file/);
   assert.strictEqual(Adaptive.getMedal(0).label, 'Unstarted');

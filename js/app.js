@@ -33,6 +33,10 @@
     practiceView: document.getElementById('practice-view'),
     totalXp: document.getElementById('total-xp'),
     masteredCount: document.getElementById('mastered-count'),
+    placementCard: document.getElementById('placement-card'),
+    placementSub: document.getElementById('placement-sub'),
+    placementSummary: document.getElementById('placement-summary'),
+    placementActions: document.getElementById('placement-actions'),
     weakSpotsCard: document.getElementById('weak-spots-card'),
     weakSpotsList: document.getElementById('weak-spots-list'),
     slipUpsCard: document.getElementById('slip-ups-card'),
@@ -176,6 +180,85 @@
     viewEl.classList.remove('hidden');
   }
 
+  function hydrateStoredDiagnosticResults(diag) {
+    if (!diag || !Array.isArray(diag.results)) return [];
+    return diag.results
+      .map((r) => {
+        const stage = Stages.STAGES.find((s) => s.number === r.stageNumber);
+        const skill = Stages.SKILL_MAP[r.skillId];
+        if (!stage || !skill) return null;
+        const question = r.question || r.answer || '';
+        return {
+          stage,
+          skill,
+          correct: !!r.correct,
+          skipped: !!r.skipped,
+          prob: {
+            promptHtml: question
+              ? `<span class="math-expr">${escapeHtml(question)}</span>`
+              : '',
+            displayAnswer: r.answer || '',
+          },
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function renderPlacementCard() {
+    const diag = state.progress.lastDiagnostic;
+    const results = hydrateStoredDiagnosticResults(diag);
+    if (!diag || results.length === 0) {
+      els.placementCard.classList.add('hidden');
+      return;
+    }
+    els.placementCard.classList.remove('hidden');
+
+    const score = results.filter((r) => r.correct).length;
+    const total = results.length;
+    const allSharp = score === total;
+    const recStage = Stages.STAGES.find((s) => s.number === diag.recommendedStageNumber);
+    const recSkill = allSharp
+      ? null
+      : Stages.SKILL_MAP[diag.recommendedSkillId] || (recStage ? recStage.skills[0] : null);
+    const when = formatRelativeTime(diag.ts);
+
+    els.placementSub.textContent = `${when ? `Taken ${when}` : 'Saved check'} · ${score}/${total} Sharp`;
+    els.placementSummary.innerHTML = allSharp
+      ? '<strong>All Sharp!</strong> You aced every placement check — pick any stage to keep going.'
+      : recStage
+      ? `Recommended starting point: <strong>Stage ${recStage.number} — ${escapeHtml(
+          recStage.title
+        )}</strong>${recSkill ? ` (${escapeHtml(recSkill.code)} ${escapeHtml(recSkill.name)})` : ''}.`
+      : 'Review the questions you missed or retake the placement check.';
+
+    const actions = [];
+    if (recSkill) {
+      actions.push(
+        `<button id="placement-start" class="btn btn-primary btn-sm" type="button">Practice ${escapeHtml(
+          recSkill.code
+        )} ${escapeHtml(recSkill.name)} →</button>`
+      );
+    }
+    actions.push(
+      `<button id="placement-review" class="btn btn-secondary btn-sm" type="button">Review Results</button>`
+    );
+    actions.push(
+      `<button id="placement-retake" class="btn btn-ghost btn-sm" type="button">Retake Check</button>`
+    );
+    els.placementActions.innerHTML = actions.join('');
+
+    const startBtn = document.getElementById('placement-start');
+    if (startBtn) {
+      startBtn.addEventListener('click', () => startSkill(recSkill.id, false, preferredMode()));
+    }
+    document.getElementById('placement-review').addEventListener('click', () => {
+      showView(els.diagnosticView);
+      state.diag = { index: 0, problems: [], results: hydrateStoredDiagnosticResults(diag) };
+      showDiagnosticResults(false);
+    });
+    document.getElementById('placement-retake').addEventListener('click', startDiagnostic);
+  }
+
   function renderWeakSpots() {
     const weak = Adaptive.getWeakestSkills(state.progress, Stages.SKILL_MAP, 3);
     if (weak.length === 0) {
@@ -280,6 +363,7 @@
 
   function renderDashboard() {
     updateHeaderStats();
+    renderPlacementCard();
     renderWeakSpots();
     renderSlipUps();
 
@@ -838,7 +922,7 @@
     }
   }
 
-  function showDiagnosticResults() {
+  function showDiagnosticResults(persist = true) {
     els.diagProgressWrap.classList.add('hidden');
     els.diagQuestionArea.classList.add('hidden');
     els.diagResultsArea.classList.remove('hidden');
@@ -846,6 +930,28 @@
     const recStage = firstMiss ? firstMiss.stage : Stages.STAGES[Stages.STAGES.length - 1];
     const score = state.diag.results.filter((r) => r.correct).length;
     const allSharp = score === state.diag.results.length;
+
+    if (persist) {
+      state.progress.lastDiagnostic = {
+        ts: Date.now(),
+        total: state.diag.results.length,
+        score,
+        allSharp,
+        recommendedStageNumber: allSharp ? null : recStage.number,
+        recommendedSkillId: allSharp ? null : recStage.skills[0].id,
+        results: state.diag.results.map((r) => ({
+          stageNumber: r.stage.number,
+          stageTitle: r.stage.title,
+          skillId: r.skill.id,
+          skillCode: r.skill.code,
+          correct: !!r.correct,
+          skipped: !!r.skipped,
+          question: r.prob.promptText || '',
+          answer: r.prob.displayAnswer || '',
+        })),
+      };
+      Adaptive.saveProgress(state.progress);
+    }
 
     const cards = state.diag.results
       .map((r) => {

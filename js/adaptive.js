@@ -17,6 +17,7 @@
       practiceMode: 'smart',
       chillTier: 1,
       scratchpads: {},
+      lastDiagnostic: null,
     };
   }
 
@@ -55,6 +56,47 @@
     return clean;
   }
 
+  function normalizeDiagnosticItem(item) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const stageNumber = Number(item.stageNumber);
+    const skillId = typeof item.skillId === 'string' ? item.skillId.trim() : '';
+    if (!Number.isInteger(stageNumber) || stageNumber < 1 || stageNumber > 6 || !skillId) return null;
+    return {
+      stageNumber,
+      stageTitle: typeof item.stageTitle === 'string' ? item.stageTitle.slice(0, 120) : '',
+      skillId: skillId.slice(0, 64),
+      skillCode: typeof item.skillCode === 'string' ? item.skillCode.slice(0, 20) : '',
+      correct: !!item.correct,
+      skipped: !!item.skipped,
+      question: typeof item.question === 'string' ? item.question.slice(0, 200) : '',
+      answer: typeof item.answer === 'string' ? item.answer.slice(0, 120) : '',
+    };
+  }
+
+  function normalizeLastDiagnostic(diag) {
+    if (!diag || typeof diag !== 'object' || Array.isArray(diag)) return null;
+    const ts = Number(diag.ts);
+    if (!Number.isFinite(ts) || ts <= 0) return null;
+    const results = Array.isArray(diag.results)
+      ? diag.results.map(normalizeDiagnosticItem).filter(Boolean).slice(0, 12)
+      : [];
+    if (results.length === 0) return null;
+    const score = results.filter((r) => r.correct).length;
+    const recStage = Number(diag.recommendedStageNumber);
+    return {
+      ts,
+      total: results.length,
+      score,
+      allSharp: score === results.length,
+      recommendedStageNumber: Number.isInteger(recStage) && recStage >= 1 && recStage <= 6 ? recStage : null,
+      recommendedSkillId:
+        typeof diag.recommendedSkillId === 'string' && diag.recommendedSkillId.trim()
+          ? diag.recommendedSkillId.trim().slice(0, 64)
+          : null,
+      results,
+    };
+  }
+
   function loadProgress(storage) {
     const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
     if (!store) return defaultProgress();
@@ -71,6 +113,7 @@
         practiceMode: normalizePracticeMode(parsed.practiceMode),
         chillTier: normalizeChillTier(parsed.chillTier),
         scratchpads: normalizeScratchpads(parsed.scratchpads),
+        lastDiagnostic: normalizeLastDiagnostic(parsed.lastDiagnostic),
       };
     } catch (_) {
       return defaultProgress();
@@ -288,6 +331,7 @@
       practiceMode: normalizePracticeMode(parsed.practiceMode),
       chillTier: normalizeChillTier(parsed.chillTier),
       scratchpads: normalizeScratchpads(parsed.scratchpads),
+      lastDiagnostic: normalizeLastDiagnostic(parsed.lastDiagnostic),
     };
   }
 

@@ -939,6 +939,18 @@ kbd {
   margin-bottom: 1.25rem;
 }
 
+.placement-summary {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.placement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
 .weak-spots-head h3 {
   margin: 0;
   font-size: 1rem;
