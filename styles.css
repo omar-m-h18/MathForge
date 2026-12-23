@@ -760,9 +760,33 @@ p {
   color: var(--text-muted);
 }
 
+.scratchpad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.7rem;
+}
+
+.scratchpad-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.scratchpad-status {
+  flex: 1 1 auto;
+  font-size: 0.78rem;
+  color: var(--success);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .scratchpad-area {
   width: 100%;
-  margin-top: 0.75rem;
+  margin-top: 0.55rem;
   padding: 0.7rem;
   border-radius: 9px;
   border: 1px solid var(--border);

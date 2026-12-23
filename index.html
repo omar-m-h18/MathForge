@@ -232,6 +232,11 @@
           <!-- COLLAPSIBLE SCRATCHPAD -->
           <details class="card scratchpad-card">
             <summary class="scratchpad-summary">📝 Mental Scratchpad (jot intermediate steps here)</summary>
+            <div class="scratchpad-toolbar">
+              <span class="scratchpad-note">Saved automatically for this skill.</span>
+              <span id="scratchpad-status" class="scratchpad-status" role="status" aria-live="polite"></span>
+              <button id="clear-scratchpad-btn" class="btn btn-ghost btn-sm" type="button">Clear Scratchpad</button>
+            </div>
             <textarea
               id="scratchpad-area"
               class="scratchpad-area"

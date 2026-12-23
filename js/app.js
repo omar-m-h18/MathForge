@@ -93,6 +93,8 @@
     hintsBox: document.getElementById('hints-box'),
     feedbackBox: document.getElementById('feedback-box'),
     scratchpadArea: document.getElementById('scratchpad-area'),
+    clearScratchpadBtn: document.getElementById('clear-scratchpad-btn'),
+    scratchpadStatus: document.getElementById('scratchpad-status'),
     smartscoreVal: document.getElementById('smartscore-val'),
     smartscoreBar: document.getElementById('smartscore-bar'),
     medalBadge: document.getElementById('medal-badge'),
@@ -150,8 +152,19 @@
     return state.progress.scratchpads;
   }
 
+  function hasScratchpadNote() {
+    if (!state.activeSkillId) return false;
+    const pad = getScratchpads()[state.activeSkillId] || '';
+    return pad.length > 0;
+  }
+
+  function updateScratchpadClearState() {
+    if (els.clearScratchpadBtn) els.clearScratchpadBtn.disabled = !hasScratchpadNote();
+  }
+
   function syncScratchpadForSkill() {
     els.scratchpadArea.value = state.activeSkillId ? getScratchpads()[state.activeSkillId] || '' : '';
+    updateScratchpadClearState();
   }
 
   let scratchSaveTimer = null;
@@ -1206,8 +1219,35 @@
     const val = els.scratchpadArea.value;
     if (val) pads[state.activeSkillId] = val;
     else delete pads[state.activeSkillId];
+    updateScratchpadClearState();
     scheduleScratchpadSave();
   });
+
+  let scratchStatusTimer = null;
+  function showScratchpadStatus(message) {
+    if (!els.scratchpadStatus) return;
+    els.scratchpadStatus.textContent = message;
+    if (scratchStatusTimer) clearTimeout(scratchStatusTimer);
+    scratchStatusTimer = setTimeout(() => {
+      scratchStatusTimer = null;
+      els.scratchpadStatus.textContent = '';
+    }, 3000);
+  }
+
+  if (els.clearScratchpadBtn) {
+    els.clearScratchpadBtn.addEventListener('click', () => {
+      if (!state.activeSkillId) return;
+      const pads = getScratchpads();
+      if (!pads[state.activeSkillId]) return;
+      delete pads[state.activeSkillId];
+      els.scratchpadArea.value = '';
+      cancelScratchpadSave();
+      persistProgress();
+      updateScratchpadClearState();
+      showScratchpadStatus('Scratchpad cleared.');
+      els.scratchpadArea.focus();
+    });
+  }
   els.diagForm.addEventListener('submit', (e) => {
     e.preventDefault();
     advanceDiagnostic(false);
